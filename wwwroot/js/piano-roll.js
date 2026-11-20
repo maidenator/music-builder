@@ -26,15 +26,11 @@ export function init(grid, playhead, dotnetHelper, opts) {
         }, { passive: true });
     }
 
-    // hover row highlight + ghost note
-    const rowHover = document.createElement("div");
-    rowHover.className = "row-hover";
-    rowHover.style.display = "none";
-    const ghostNote = document.createElement("div");
-    ghostNote.className = "ghost-note";
-    ghostNote.style.display = "none";
-    grid.appendChild(rowHover);
-    grid.appendChild(ghostNote);
+    const rowHover = grid.querySelector(".row-hover");
+    const ghostNote = grid.querySelector(".ghost-note");
+
+    if (rowHover) rowHover.style.display = "none";
+    if (ghostNote) ghostNote.style.display = "none";
 
     grid.addEventListener("mousemove", (e) => {
         const rect = grid.getBoundingClientRect();
@@ -43,22 +39,26 @@ export function init(grid, playhead, dotnetHelper, opts) {
         const pitchRow = Math.floor(y / keyHeight);
         const pitch = maxPitch - pitchRow;
         if (pitch < minPitch || pitch > maxPitch) {
-            rowHover.style.display = "none";
-            ghostNote.style.display = "none";
+            if (rowHover) rowHover.style.display = "none";
+            if (ghostNote) ghostNote.style.display = "none";
             return;
         }
         const top = pitchRow * keyHeight;
-        rowHover.style.top = top + "px";
-        rowHover.style.height = keyHeight + "px";
-        rowHover.style.display = "block";
+        if (rowHover) {
+            rowHover.style.top = top + "px";
+            rowHover.style.height = keyHeight + "px";
+            rowHover.style.display = "block";
+        }
 
         const beat = Math.floor(x / beatWidth);
         const left = beat * beatWidth;
-        ghostNote.style.left = (left + 2) + "px";
-        ghostNote.style.top = (top + 2) + "px";
-        ghostNote.style.width = (beatWidth - 4) + "px";
-        ghostNote.style.height = (keyHeight - 4) + "px";
-        ghostNote.style.display = "block";
+        if (ghostNote) {
+            ghostNote.style.left = (left + 2) + "px";
+            ghostNote.style.top = (top + 2) + "px";
+            ghostNote.style.width = (beatWidth - 4) + "px";
+            ghostNote.style.height = (keyHeight - 4) + "px";
+            ghostNote.style.display = "block";
+        }
     });
 
     grid.addEventListener("mouseleave", () => {
@@ -136,13 +136,13 @@ export function init(grid, playhead, dotnetHelper, opts) {
         }
         // start marquee selection on empty grid
         const c = contentCoords(e);
-        const marquee = document.createElement("div");
-        marquee.className = "marquee";
+        const marquee = grid.querySelector(".marquee");
+        if (!marquee) return;
         marquee.style.left = c.x + "px";
         marquee.style.top = c.y + "px";
         marquee.style.width = "0px";
         marquee.style.height = "0px";
-        grid.appendChild(marquee);
+        marquee.style.display = "block";
         selecting = { startX: c.x, startY: c.y, marquee, pointerId: e.pointerId };
         grid.setPointerCapture(e.pointerId);
     });
@@ -240,7 +240,7 @@ export function init(grid, playhead, dotnetHelper, opts) {
                     ids.push(noteEl.dataset.id);
                 }
             });
-            m.remove();
+            m.style.display = "none";
             selecting = null;
             if (didDrag) {
                 dotnetHelper.invokeMethodAsync("SetSelection", ids);

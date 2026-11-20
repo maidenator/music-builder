@@ -42,6 +42,9 @@
                 {
                     <div class="vline @(b % 4 == 0 ? "bar" : "")" style="left:@(b * BW)px"></div>
                 }
+                <div class="row-hover" style="display:none"></div>
+                <div class="ghost-note" style="display:none"></div>
+                <div class="marquee" style="display:none"></div>
                 <div class="playhead" @ref="_playhead"></div>
                 @foreach (var note in State.Current.Notes)
                 {
