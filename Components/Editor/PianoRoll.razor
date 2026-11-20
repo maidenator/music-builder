@@ -75,9 +75,9 @@
     private DotNetObjectReference<PianoRoll>? _dotnetRef;
 
     private int TotalBeats => State.Current.Bars * 4;
-    private double GridWidth => TotalBeats * BeatWidth * State.Zoom;
+    private double GridWidth => TotalBeats * BeatWidth;
     private double GridHeight => (MaxPitch - MinPitch + 1) * KeyHeight;
-    private double BW => BeatWidth * State.Zoom;
+    private double BW => BeatWidth;
 
     private HashSet<Guid> _selected = new();
     private List<NoteBlock> _clipboard = new();
@@ -95,7 +95,7 @@
         _dotnetRef = DotNetObjectReference.Create(this);
         await _module.InvokeVoidAsync("init", _grid, _playhead, _dotnetRef, new
         {
-            beatWidth = BeatWidth * State.Zoom,
+            beatWidth = BeatWidth,
             keyHeight = KeyHeight,
             minPitch = MinPitch,
             maxPitch = MaxPitch,

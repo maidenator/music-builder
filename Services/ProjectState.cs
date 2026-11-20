@@ -6,7 +6,6 @@ public class ProjectState
 {
     public MusicProject Current { get; private set; } = new();
     public Instrument SelectedInstrument { get; set; } = Instrument.Piano;
-    public double Zoom { get; set; } = 1.0; // horizontal px per beat multiplier
     public double PanX { get; set; } = 0;
     public double PanY { get; set; } = 0;
     public bool IsPlaying { get; set; }

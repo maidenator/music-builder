@@ -40,9 +40,6 @@
         <label>Bars
             <input class="num-input bars-input" type="number" min="1" max="64" @bind="State.Current.Bars" @bind:after="ClampBars" onfocus="this.select()" />
         </label>
-        <label>Zoom
-            <input type="range" min="0.5" max="2" step="0.25" @bind="State.Zoom" @bind:event="oninput" />
-        </label>
         <label>Instrument
             <select @bind="State.SelectedInstrument">
                 @foreach (var inst in Enum.GetValues<music_builder.Models.Instrument>())
