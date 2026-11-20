@@ -63,8 +63,8 @@
 </div>
 
 @code {
-    private int MinPitch = 48;
-    private int MaxPitch = 84;
+    private const int MinPitch = 48;
+    private const int MaxPitch = 84;
     private const double KeyHeight = 28;
     private const double BeatWidth = 64;
 
@@ -106,45 +106,7 @@
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
-    private void OnStateChanged()
-    {
-        EnsureRange();
-        try { _module?.InvokeVoidAsync("updateRange", MinPitch, MaxPitch); } catch { }
-        InvokeAsync(StateHasChanged);
-    }
-
-    private void EnsureRange()
-    {
-        int min = 48, max = 84;
-        if (State.Current.Notes.Count > 0)
-        {
-            min = State.Current.Notes.Min(n => n.Pitch) - 4;
-            max = State.Current.Notes.Max(n => n.Pitch) + 4;
-            min = Math.Max(0, min);
-            max = Math.Min(127, max);
-            if (max - min < 36)
-            {
-                int mid = (min + max) / 2;
-                min = Math.Max(0, mid - 18);
-                max = min + 36;
-            }
-        }
-        if (min != MinPitch || max != MaxPitch)
-        {
-            MinPitch = min;
-            MaxPitch = max;
-        }
-        int neededBars = 8;
-        foreach (var n in State.Current.Notes)
-        {
-            int b = (int)Math.Ceiling((n.StartBeat + n.DurationBeat) / 4.0);
-            if (b > neededBars) neededBars = b;
-        }
-        if (neededBars > State.Current.Bars)
-        {
-            State.Current.Bars = neededBars;
-        }
-    }
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
 
     private bool IsBlack(int midi)
     {
