@@ -24,6 +24,13 @@ export function init(grid, playhead, dotnetHelper, opts) {
         dotnetHelper.invokeMethodAsync("OnGridClicked", beat, pitch);
     });
 
+    grid.addEventListener("contextmenu", (e) => {
+        const noteEl = e.target.closest(".note");
+        if (!noteEl) return;
+        e.preventDefault();
+        dotnetHelper.invokeMethodAsync("OnNoteDeleted", noteEl.dataset.id);
+    });
+
     grid.addEventListener("pointerdown", (e) => {
         const noteEl = e.target.closest(".note");
         const resizeEl = e.target.closest(".note-resize");
