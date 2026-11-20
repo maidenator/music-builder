@@ -8,10 +8,15 @@ function ensureContext() {
     if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     }
-    if (audioCtx.state === "suspended") {
-        audioCtx.resume();
-    }
     return audioCtx;
+}
+
+async function resumeContext() {
+    const ctx = ensureContext();
+    if (ctx.state === "suspended") {
+        try { await ctx.resume(); } catch (e) { }
+    }
+    return ctx;
 }
 
 function midiToFreq(midi) {
@@ -26,13 +31,14 @@ function createNoiseBuffer(ctx, seconds) {
     return buffer;
 }
 
-function envelope(ctx, gain, attack, decay, sustain, release, duration) {
-    const now = ctx.currentTime;
+function envelope(ctx, gain, attack, decay, sustain, release, duration, velocity, startTime) {
+    const v = Math.max(0.001, velocity);
+    const now = (startTime != null) ? startTime : ctx.currentTime;
     gain.gain.cancelScheduledValues(now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(1.0, now + attack);
-    gain.gain.exponentialRampToValueAtTime(Math.max(sustain, 0.0001), now + attack + decay);
-    gain.gain.setValueAtTime(Math.max(sustain, 0.0001), now + duration);
+    gain.gain.exponentialRampToValueAtTime(v, now + attack);
+    gain.gain.exponentialRampToValueAtTime(Math.max(sustain * v, 0.0001), now + attack + decay);
+    gain.gain.setValueAtTime(Math.max(sustain * v, 0.0001), now + duration);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration + release);
 }
 
@@ -71,8 +77,7 @@ function playTone(ctx, inst, midi, velocity, startTime, duration) {
     const decay = 0.1;
     const sustain = inst === "Organ" ? 0.8 : 0.4;
     const release = inst === "Strings" ? 0.4 : 0.15;
-    envelope(ctx, gain, attack, decay, sustain, release, duration);
-    gain.gain.value = velocity;
+    envelope(ctx, gain, attack, decay, sustain, release, duration, velocity, startTime);
 
     osc.start(startTime);
     osc.stop(startTime + duration + release + 0.05);
@@ -137,13 +142,13 @@ function playDrum(ctx, midi, velocity, startTime, duration, gain) {
     }
 }
 
-export function init() {
-    ensureContext();
+export async function init() {
+    const ctx = await resumeContext();
     if (typeof window !== "undefined") {
-        window.__audioEnsure = ensureContext;
+        window.__audioEnsure = () => { resumeContext(); };
         if (!window.__audioUnlockRegistered) {
             window.__audioUnlockRegistered = true;
-            const unlock = () => { try { ensureContext(); } catch (e) { } };
+            const unlock = () => { try { resumeContext(); } catch (e) { } };
             document.addEventListener("click", unlock, true);
             document.addEventListener("keydown", unlock, true);
         }
@@ -151,8 +156,8 @@ export function init() {
     return true;
 }
 
-export function previewNote(instrument, midi) {
-    const ctx = ensureContext();
+export async function previewNote(instrument, midi) {
+    const ctx = await resumeContext();
     playTone(ctx, instrument, midi, 0.8, ctx.currentTime, 0.3);
 }
 
@@ -164,9 +169,12 @@ export function stop() {
     isPlaying = false;
 }
 
-export function playSequence(notesJson, bpm) {
-    const ctx = ensureContext();
+export async function playSequence(notesJson, bpm) {
+    const ctx = await resumeContext();
     stop();
+    // re-set playing state after stop reset it
+    isPlaying = true;
+    playbackBpm = bpm;
     let notes;
     try { notes = JSON.parse(notesJson); } catch (e) { notes = []; }
     const secPerBeat = 60 / bpm;
