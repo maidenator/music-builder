@@ -35,10 +35,10 @@
 
     <div class="transport-group">
         <label>BPM
-            <input type="number" min="40" max="240" @bind="State.Current.Bpm" @bind:event="onchange" />
+            <input class="num-input bpm-input" type="number" min="20" max="300" @bind="State.Current.Bpm" @bind:after="ClampBpm" onfocus="this.select()" />
         </label>
         <label>Bars
-            <input type="number" min="1" max="64" @bind="State.Current.Bars" @bind:event="onchange" />
+            <input class="num-input bars-input" type="number" min="1" max="64" @bind="State.Current.Bars" @bind:after="ClampBars" onfocus="this.select()" />
         </label>
         <label>Zoom
             <input type="range" min="0.5" max="2" step="0.25" @bind="State.Zoom" @bind:event="oninput" />
@@ -111,6 +111,20 @@
         var json = await reader.ReadToEndAsync();
         var project = System.Text.Json.JsonSerializer.Deserialize<music_builder.Models.MusicProject>(json);
         if (project is not null) State.SetProject(project);
+    }
+
+    private void ClampBpm()
+    {
+        if (State.Current.Bpm < 20) State.Current.Bpm = 20;
+        if (State.Current.Bpm > 300) State.Current.Bpm = 300;
+        State.Notify();
+    }
+
+    private void ClampBars()
+    {
+        if (State.Current.Bars < 1) State.Current.Bars = 1;
+        if (State.Current.Bars > 64) State.Current.Bars = 64;
+        State.Notify();
     }
 
     public void Dispose()
