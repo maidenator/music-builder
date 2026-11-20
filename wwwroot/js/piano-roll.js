@@ -49,6 +49,23 @@ export function init(grid, playhead, dotnetHelper, opts) {
         const resizeEl = e.target.closest(".note-resize");
         if (noteEl) {
             const id = noteEl.dataset.id;
+            const isGroup = (!resizeEl) && noteEl.classList.contains("selected") && grid.querySelectorAll(".note.selected").length > 1;
+            const groupItems = [];
+            if (isGroup) {
+                grid.querySelectorAll(".note.selected").forEach((el) => {
+                    const left = parseFloat(el.style.left);
+                    const top = parseFloat(el.style.top);
+                    groupItems.push({
+                        el,
+                        id: el.dataset.id,
+                        origLeft: left,
+                        origTop: top,
+                        origWidth: parseFloat(el.style.width),
+                        origStart: left / beatWidth,
+                        origPitch: maxPitch - (top / keyHeight)
+                    });
+                });
+            }
             dragging = {
                 el: noteEl,
                 mode: resizeEl ? "resize" : "move",
@@ -57,7 +74,9 @@ export function init(grid, playhead, dotnetHelper, opts) {
                 origLeft: parseFloat(noteEl.style.left),
                 origTop: parseFloat(noteEl.style.top),
                 origWidth: parseFloat(noteEl.style.width),
-                id
+                id,
+                group: isGroup,
+                groupItems
             };
             noteEl.setPointerCapture(e.pointerId);
             noteEl.classList.add("is-dragging");
@@ -83,16 +102,29 @@ export function init(grid, playhead, dotnetHelper, opts) {
             const dx = e.clientX - dragging.startX;
             const dy = e.clientY - dragging.startY;
             if (dragging.mode === "move") {
-                let newLeft = dragging.origLeft + dx;
-                let newTop = dragging.origTop + dy;
-                newLeft = Math.round(newLeft / beatWidth) * beatWidth;
-                newTop = Math.round(newTop / keyHeight) * keyHeight;
-                const maxLeft = (totalBeats * beatWidth) - beatWidth;
-                newLeft = Math.max(0, Math.min(maxLeft, newLeft));
-                const maxTop = (maxPitch - minPitch) * keyHeight;
-                newTop = Math.max(0, Math.min(maxTop, newTop));
-                dragging.el.style.left = newLeft + "px";
-                dragging.el.style.top = newTop + "px";
+                if (dragging.group) {
+                    const deltaBeat = Math.round(dx / beatWidth);
+                    const deltaPitch = -Math.round(dy / keyHeight);
+                    for (const item of dragging.groupItems) {
+                        let newStart = item.origStart + deltaBeat;
+                        let newPitch = item.origPitch + deltaPitch;
+                        newStart = Math.max(0, Math.min(totalBeats - 1, newStart));
+                        newPitch = Math.max(minPitch, Math.min(maxPitch, newPitch));
+                        item.el.style.left = (newStart * beatWidth) + "px";
+                        item.el.style.top = ((maxPitch - newPitch) * keyHeight) + "px";
+                    }
+                } else {
+                    let newLeft = dragging.origLeft + dx;
+                    let newTop = dragging.origTop + dy;
+                    newLeft = Math.round(newLeft / beatWidth) * beatWidth;
+                    newTop = Math.round(newTop / keyHeight) * keyHeight;
+                    const maxLeft = (totalBeats * beatWidth) - beatWidth;
+                    newLeft = Math.max(0, Math.min(maxLeft, newLeft));
+                    const maxTop = (maxPitch - minPitch) * keyHeight;
+                    newTop = Math.max(0, Math.min(maxTop, newTop));
+                    dragging.el.style.left = newLeft + "px";
+                    dragging.el.style.top = newTop + "px";
+                }
             } else {
                 let newWidth = dragging.origWidth + dx;
                 newWidth = Math.max(beatWidth * 0.25, Math.round(newWidth / beatWidth) * beatWidth);
@@ -116,18 +148,30 @@ export function init(grid, playhead, dotnetHelper, opts) {
 
     function onUp(e) {
         if (dragging) {
-            const el = dragging.el;
             const id = dragging.id;
-            el.classList.remove("is-dragging");
-            try { el.releasePointerCapture(e.pointerId); } catch { }
-            const left = parseFloat(el.style.left);
-            const top = parseFloat(el.style.top);
-            const width = parseFloat(el.style.width);
-            const pitch = snapPitch(top);
-            const startBeat = snapBeat(left);
-            const durationBeat = Math.max(0.25, width / beatWidth);
+            dragging.el.classList.remove("is-dragging");
+            try { dragging.el.releasePointerCapture(e.pointerId); } catch { }
+            if (dragging.group) {
+                for (const item of dragging.groupItems) {
+                    const left = parseFloat(item.el.style.left);
+                    const top = parseFloat(item.el.style.top);
+                    const width = parseFloat(item.el.style.width);
+                    const pitch = snapPitch(top);
+                    const startBeat = snapBeat(left);
+                    const durationBeat = Math.max(0.25, width / beatWidth);
+                    dotnetHelper.invokeMethodAsync("OnNoteChanged", item.id, pitch, startBeat, durationBeat);
+                }
+            } else {
+                const el = dragging.el;
+                const left = parseFloat(el.style.left);
+                const top = parseFloat(el.style.top);
+                const width = parseFloat(el.style.width);
+                const pitch = snapPitch(top);
+                const startBeat = snapBeat(left);
+                const durationBeat = Math.max(0.25, width / beatWidth);
+                dotnetHelper.invokeMethodAsync("OnNoteChanged", id, pitch, startBeat, durationBeat);
+            }
             dragging = null;
-            dotnetHelper.invokeMethodAsync("OnNoteChanged", id, pitch, startBeat, durationBeat);
             return;
         }
         if (selecting) {

@@ -58,3 +58,5 @@ h1:focus {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
     text-align: start;
 }
+/* marquee selection (dynamically created) */
+.marquee { position: absolute; border: 1px dashed #4f7cff; background: rgba(79,124,255,0.12); pointer-events: none; z-index: 4; }
