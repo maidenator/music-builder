@@ -1,36 +1,27 @@
-.editor {
-    display: flex;
-    flex-direction: column;
-    height: calc(100dvh - 6.5rem);
-    min-height: 320px;
-}
-
 .pr-toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid #e4e5e9;
-    background: #fafafa;
+    padding: 0.4rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex: 0 0 auto;
 }
-
-.pr-title { font-weight: 600; }
-.pr-info { color: #8a8d94; font-size: 0.85rem; }
 
 .pr-scroll {
     flex: 1 1 auto;
     display: flex;
     overflow: auto;
     position: relative;
-    background: #fff;
+    background: var(--bg);
 }
 
 .pr-keyboard {
     position: sticky;
     left: 0;
     z-index: 2;
-    background: #f4f4f6;
-    border-right: 1px solid #d0d2d8;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
     width: 48px;
     flex: 0 0 48px;
 }
@@ -41,13 +32,14 @@
     align-items: center;
     justify-content: flex-end;
     padding-right: 4px;
-    border-bottom: 1px solid #e4e5e9;
+    border-bottom: 1px solid var(--border);
     cursor: pointer;
     user-select: none;
+    transition: background 120ms ease;
 }
-.key.white { background: #fff; }
-.key.black { background: #2b2d33; color: #fff; }
-.key:hover { filter: brightness(0.95); }
+.key.white { background: var(--bg-secondary); color: var(--text-secondary); }
+.key.black { background: var(--bg-tertiary); color: var(--text); }
+.key:hover { background: var(--bg-hover); }
 
 .key-label {
     font-size: 9px;
@@ -56,7 +48,7 @@
 
 .pr-grid {
     position: relative;
-    background: #fff;
+    background: var(--bg);
     flex: 0 0 auto;
 }
 
@@ -65,7 +57,8 @@
     left: 0;
     right: 0;
     height: 1px;
-    background: #f0f1f4;
+    background: var(--border);
+    opacity: 0.6;
     pointer-events: none;
 }
 
@@ -74,15 +67,16 @@
     top: 0;
     bottom: 0;
     width: 1px;
-    background: #f0f1f4;
+    background: var(--border);
+    opacity: 0.6;
     pointer-events: none;
 }
-.vline.bar { background: #d0d2d8; }
+.vline.bar { opacity: 1; background: var(--border-strong); }
 
 .note {
     position: absolute;
-    background: #4f7cff;
-    border-radius: 4px;
+    background: var(--accent);
+    border-radius: var(--radius-sm);
     color: #fff;
     font-size: 10px;
     display: flex;
@@ -92,7 +86,9 @@
     user-select: none;
     box-sizing: border-box;
     overflow: hidden;
+    transition: filter 120ms ease, transform 80ms ease;
 }
+.note:hover { filter: brightness(1.08); }
 .note:active { cursor: grabbing; }
 .note-label { pointer-events: none; white-space: nowrap; }
 
@@ -104,6 +100,7 @@
     width: 6px;
     cursor: ew-resize;
     background: rgba(255,255,255,0.25);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .playhead {
@@ -111,21 +108,22 @@
     top: 0;
     bottom: 0;
     width: 2px;
-    background: #e85d5d;
+    background: var(--danger);
     pointer-events: none;
     z-index: 5;
-    box-shadow: 0 0 4px rgba(232,93,93,0.6);
+    box-shadow: 0 0 6px var(--danger-soft);
 }
 
 .note.selected {
     outline: 2px solid #ffb020;
-    box-shadow: 0 0 0 2px rgba(255,176,32,0.35);
+    box-shadow: 0 0 0 2px rgba(255,176,32,0.3);
 }
 
 .marquee {
     position: absolute;
-    border: 1px dashed #4f7cff;
-    background: rgba(79,124,255,0.12);
+    border: 1px dashed var(--accent);
+    background: var(--accent-soft);
     pointer-events: none;
     z-index: 4;
+    border-radius: var(--radius-sm);
 }

@@ -11,6 +11,22 @@
     <link rel="stylesheet" href="@Assets["music-builder.styles.css"]" />
     <ImportMap />
     <link rel="icon" type="image/png" href="favicon.png" />
+    <script>
+        (function () {
+            try {
+                var t = localStorage.getItem('music-builder:theme');
+                if (t) document.documentElement.setAttribute('data-theme', t);
+            } catch (e) { }
+            window.toggleTheme = function () {
+                var el = document.documentElement;
+                var cur = el.getAttribute('data-theme');
+                if (!cur) cur = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+                var next = cur === 'dark' ? 'light' : 'dark';
+                el.setAttribute('data-theme', next);
+                try { localStorage.setItem('music-builder:theme', next); } catch (e) { }
+            };
+        })();
+    </script>
     <HeadOutlet />
 </head>
 

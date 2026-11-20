@@ -39,6 +39,7 @@
             </select>
         </label>
         <button class="btn" @onclick="Export">Export</button>
+        <button class="btn" onclick="window.toggleTheme && window.toggleTheme()" title="Toggle theme">Theme</button>
         <label class="btn file-btn">Import
             <InputFile OnChange="Import" accept="application/json" />
         </label>
