@@ -1,3 +1,5 @@
+using Microsoft.JSInterop;
+
 namespace music_builder.Services;
 
 public class ProjectStorageService
