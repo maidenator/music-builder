@@ -7,6 +7,8 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddScoped<music_builder.Services.ProjectState>();
+builder.Services.AddScoped<music_builder.Services.AudioService>();
+builder.Services.AddScoped<music_builder.Services.ProjectStorageService>();
 
 var app = builder.Build();
 
