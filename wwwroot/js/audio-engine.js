@@ -179,6 +179,7 @@ export async function playSequence(notesJson, bpm) {
     try { notes = JSON.parse(notesJson); } catch (e) { notes = []; }
     const secPerBeat = 60 / bpm;
     const start = ctx.currentTime + 0.1;
+    console.log("playSequence", notes.length, "notes, ctx.state=", ctx.state, "start=", start);
     playbackStart = start;
     playbackBpm = bpm;
     isPlaying = true;
