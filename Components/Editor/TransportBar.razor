@@ -3,6 +3,11 @@
 @inject music_builder.Services.ProjectStorageService Storage
 @implements IDisposable
 
+<div class="editor-header">
+    <h1 class="page-title">Piano Roll</h1>
+    <span class="page-meta">@State.Current.Bpm BPM · @State.Current.Bars bars</span>
+</div>
+
 <div class="transport">
     <div class="transport-group">
         @if (!State.IsPlaying)
@@ -13,9 +18,20 @@
         {
             <button class="btn btn-secondary" @onclick="Stop">Stop</button>
         }
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="transport-group">
         <button class="btn" @onclick="NewProject">New</button>
         <button class="btn" @onclick="Save">Save</button>
+        <label class="btn file-btn">Import
+            <InputFile OnChange="Import" accept="application/json" style="display:none" />
+        </label>
+        <button class="btn" @onclick="Export">Export</button>
     </div>
+
+    <div class="divider"></div>
 
     <div class="transport-group">
         <label>BPM
@@ -27,9 +43,6 @@
         <label>Zoom
             <input type="range" min="0.5" max="2" step="0.25" @bind="State.Zoom" @bind:event="oninput" />
         </label>
-    </div>
-
-    <div class="transport-group">
         <label>Instrument
             <select @bind="State.SelectedInstrument">
                 @foreach (var inst in Enum.GetValues<music_builder.Models.Instrument>())
@@ -38,11 +51,7 @@
                 }
             </select>
         </label>
-        <button class="btn" @onclick="Export">Export</button>
         <button class="btn" onclick="window.toggleTheme && window.toggleTheme()" title="Toggle theme">Theme</button>
-        <label class="btn file-btn">Import
-            <InputFile OnChange="Import" accept="application/json" />
-        </label>
     </div>
 </div>
 
