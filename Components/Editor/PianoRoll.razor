@@ -79,6 +79,10 @@
     private double GridHeight => (MaxPitch - MinPitch + 1) * KeyHeight;
     private double BW => BeatWidth * State.Zoom;
 
+    private HashSet<Guid> _selected = new();
+    private List<NoteBlock> _clipboard = new();
+    private int _pasteOffset = 0;
+
     protected override void OnInitialized()
     {
         State.Changed += OnStateChanged;
@@ -122,6 +126,8 @@
         await Audio.PreviewAsync(State.SelectedInstrument.ToString(), pitch);
     }
 
+    private bool IsSelected(Guid id) => _selected.Contains(id);
+
     [JSInvokable]
     public async Task OnGridClicked(int beat, int pitch)
     {
@@ -143,12 +149,6 @@
     {
         if (Guid.TryParse(id, out var guid)) State.RemoveNote(guid);
     }
-
-    private HashSet<Guid> _selected = new();
-    private List<NoteBlock> _clipboard = new();
-    private int _pasteOffset = 0;
-
-    private bool IsSelected(Guid id) => _selected.Contains(id);
 
     [JSInvokable]
     public void SetSelection(string[] ids)

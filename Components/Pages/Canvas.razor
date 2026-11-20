@@ -20,7 +20,7 @@
         if (!firstRender) return;
         try { await Audio.InitAsync(); } catch { }
         var json = await Storage.LoadAsync();
-        if (!string.IsNullOrWhiteSpace(json))
+        if (!string.IsNullOrWhiteSpace(json) && State.Current.Notes.Count == 0)
         {
             try
             {

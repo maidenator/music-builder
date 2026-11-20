@@ -27,6 +27,7 @@ public class ProjectState
 
     public NoteBlock AddNote(int pitch, double startBeat, double durationBeat = 1)
     {
+        Console.WriteLine($"AddNote pitch={pitch} start={startBeat} count before={Current.Notes.Count}");
         var note = new NoteBlock
         {
             Pitch = pitch,
