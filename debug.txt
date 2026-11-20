@@ -1,2 +1,0 @@
-Canvas.OnInitialized count=1
-PianoRoll.OnInitialized dbg=1
