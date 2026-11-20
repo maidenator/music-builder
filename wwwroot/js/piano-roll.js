@@ -3,8 +3,8 @@ import * as audio from "./audio-engine.js";
 export function init(grid, playhead, dotnetHelper, opts) {
     const beatWidth = opts.beatWidth;
     const keyHeight = opts.keyHeight;
-    const minPitch = opts.minPitch;
-    const maxPitch = opts.maxPitch;
+    let minPitch = opts.minPitch;
+    let maxPitch = opts.maxPitch;
     const totalBeats = opts.totalBeats || (opts.bars * 4);
 
     let dragging = null;
@@ -289,4 +289,9 @@ export function init(grid, playhead, dotnetHelper, opts) {
     }
 
     return { destroy() { } };
+}
+
+export function updateRange(min, max) {
+    minPitch = min;
+    maxPitch = max;
 }
