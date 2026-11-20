@@ -7,11 +7,11 @@
     <div class="transport-group">
         @if (!State.IsPlaying)
         {
-            <button class="btn btn-primary" @onclick="Play">▶ Play</button>
+            <button class="btn btn-primary" @onclick="Play">Play</button>
         }
         else
         {
-            <button class="btn btn-secondary" @onclick="Stop">■ Stop</button>
+            <button class="btn btn-secondary" @onclick="Stop">Stop</button>
         }
         <button class="btn" @onclick="NewProject">New</button>
         <button class="btn" @onclick="Save">Save</button>
@@ -82,7 +82,6 @@
     private async Task Export()
     {
         var json = System.Text.Json.JsonSerializer.Serialize(State.Current);
-        // download via JS not available; copy to clipboard fallback
         await JS.InvokeVoidAsync("navigator.clipboard.writeText", json);
     }
 

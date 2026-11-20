@@ -5,7 +5,7 @@
 <div class="editor">
     <div class="pr-toolbar">
         <span class="pr-title">Piano Roll</span>
-        <span class="pr-info">BPM @State.Current.Bpm · @State.Current.Bars bars</span>
+        <span class="pr-info">BPM @State.Current.Bpm | @State.Current.Bars bars</span>
     </div>
 
     <div class="pr-scroll" @ref="_scroll">
@@ -25,22 +25,19 @@
              @ref="_grid"
              style="width:@(GridWidth)px;height:@(GridHeight)px"
              @onclick="OnGridClick">
-            @* horizontal pitch lines *@
             @for (int p = MinPitch; p <= MaxPitch; p++)
             {
                 <div class="hline" style="top:@(((MaxPitch - p) * KeyHeight))px"></div>
             }
-            @* vertical beat lines *@
             @for (int b = 0; b <= TotalBeats; b++)
             {
-                <div class="vline @(b % 4 == 0 ? "bar" : "")" style="left:@(b * BeatWidth)px"></div>
+                <div class="vline @(b % 4 == 0 ? "bar" : "")" style="left:@(b * BW)px"></div>
             }
-            @* notes *@
             @foreach (var note in State.Current.Notes)
             {
                 <div class="note"
                      data-id="@note.Id"
-                     style="left:@(note.StartBeat * BeatWidth)px;top:@((MaxPitch - note.Pitch) * KeyHeight)px;width:@(Math.Max(note.DurationBeat * BeatWidth, 6))px;height:@(KeyHeight - 2)px"
+                     style="left:@(note.StartBeat * BW)px;top:@((MaxPitch - note.Pitch) * KeyHeight)px;width:@(Math.Max(note.DurationBeat * BW, 6))px;height:@(KeyHeight - 2)px"
                      title="@note.Instrument @NoteName(note.Pitch)">
                     <span class="note-label">@note.Instrument</span>
                     <div class="note-resize"></div>
@@ -64,7 +61,7 @@
     private int TotalBeats => State.Current.Bars * 4;
     private double GridWidth => TotalBeats * BeatWidth * State.Zoom;
     private double GridHeight => (MaxPitch - MinPitch + 1) * KeyHeight;
-    private double BeatWidthZoomed => BeatWidth * State.Zoom;
+    private double BW => BeatWidth * State.Zoom;
 
     protected override void OnInitialized()
     {
@@ -110,7 +107,6 @@
 
     private async Task OnGridClick(MouseEventArgs e)
     {
-        // e.OffsetX/Y relative to grid element
         double bw = BeatWidth * State.Zoom;
         int beat = (int)Math.Floor(e.OffsetX / bw);
         int pitch = MaxPitch - (int)Math.Floor(e.OffsetY / KeyHeight);
