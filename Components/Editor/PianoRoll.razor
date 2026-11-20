@@ -1,0 +1,142 @@
+@inject music_builder.Services.ProjectState State
+@inject music_builder.Services.AudioService Audio
+@implements IDisposable
+
+<div class="editor">
+    <div class="pr-toolbar">
+        <span class="pr-title">Piano Roll</span>
+        <span class="pr-info">BPM @State.Current.Bpm · @State.Current.Bars bars</span>
+    </div>
+
+    <div class="pr-scroll" @ref="_scroll">
+        <div class="pr-keyboard">
+            @for (int p = MaxPitch; p >= MinPitch; p--)
+            {
+                var pitch = p;
+                <div class="key @(IsBlack(pitch) ? "black" : "white")"
+                     style="height:@(KeyHeight)px"
+                     @onclick="() => PreviewKey(pitch)">
+                    <span class="key-label">@NoteName(pitch)</span>
+                </div>
+            }
+        </div>
+
+        <div class="pr-grid"
+             @ref="_grid"
+             style="width:@(GridWidth)px;height:@(GridHeight)px"
+             @onclick="OnGridClick">
+            @* horizontal pitch lines *@
+            @for (int p = MinPitch; p <= MaxPitch; p++)
+            {
+                <div class="hline" style="top:@(((MaxPitch - p) * KeyHeight))px"></div>
+            }
+            @* vertical beat lines *@
+            @for (int b = 0; b <= TotalBeats; b++)
+            {
+                <div class="vline @(b % 4 == 0 ? "bar" : "")" style="left:@(b * BeatWidth)px"></div>
+            }
+            @* notes *@
+            @foreach (var note in State.Current.Notes)
+            {
+                <div class="note"
+                     data-id="@note.Id"
+                     style="left:@(note.StartBeat * BeatWidth)px;top:@((MaxPitch - note.Pitch) * KeyHeight)px;width:@(Math.Max(note.DurationBeat * BeatWidth, 6))px;height:@(KeyHeight - 2)px"
+                     title="@note.Instrument @NoteName(note.Pitch)">
+                    <span class="note-label">@note.Instrument</span>
+                    <div class="note-resize"></div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private const int MinPitch = 48;
+    private const int MaxPitch = 84;
+    private const double KeyHeight = 14;
+    private const double BeatWidth = 40;
+
+    private ElementReference _scroll;
+    private ElementReference _grid;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<PianoRoll>? _dotnetRef;
+
+    private int TotalBeats => State.Current.Bars * 4;
+    private double GridWidth => TotalBeats * BeatWidth * State.Zoom;
+    private double GridHeight => (MaxPitch - MinPitch + 1) * KeyHeight;
+    private double BeatWidthZoomed => BeatWidth * State.Zoom;
+
+    protected override void OnInitialized()
+    {
+        State.Changed += OnStateChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/piano-roll.js");
+        _dotnetRef = DotNetObjectReference.Create(this);
+        await _module.InvokeVoidAsync("init", _grid, _dotnetRef, new
+        {
+            beatWidth = BeatWidth * State.Zoom,
+            keyHeight = KeyHeight,
+            minPitch = MinPitch,
+            maxPitch = MaxPitch,
+            bars = State.Current.Bars
+        });
+    }
+
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    private bool IsBlack(int midi)
+    {
+        var n = midi % 12;
+        return n is 1 or 3 or 6 or 8 or 10;
+    }
+
+    private string NoteName(int midi)
+    {
+        string[] names = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+        int octave = (midi / 12) - 1;
+        return names[midi % 12] + octave;
+    }
+
+    private async Task PreviewKey(int pitch)
+    {
+        await Audio.PreviewAsync(State.SelectedInstrument.ToString(), pitch);
+    }
+
+    private async Task OnGridClick(MouseEventArgs e)
+    {
+        // e.OffsetX/Y relative to grid element
+        double bw = BeatWidth * State.Zoom;
+        int beat = (int)Math.Floor(e.OffsetX / bw);
+        int pitch = MaxPitch - (int)Math.Floor(e.OffsetY / KeyHeight);
+        if (pitch < MinPitch || pitch > MaxPitch) return;
+        if (beat < 0 || beat >= TotalBeats) return;
+        State.AddNote(pitch, beat, 1);
+        await Audio.PreviewAsync(State.SelectedInstrument.ToString(), pitch);
+    }
+
+    [JSInvokable]
+    public void OnNoteChanged(string id, int pitch, double startBeat, double durationBeat)
+    {
+        if (!Guid.TryParse(id, out var guid)) return;
+        State.UpdateNote(guid, Math.Clamp(pitch, MinPitch, MaxPitch), Math.Max(0, startBeat), Math.Max(0.25, durationBeat));
+    }
+
+    [JSInvokable]
+    public void OnNoteDeleted(string id)
+    {
+        if (Guid.TryParse(id, out var guid)) State.RemoveNote(guid);
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= OnStateChanged;
+        _dotnetRef?.Dispose();
+        try { _module?.DisposeAsync(); } catch { }
+    }
+}
