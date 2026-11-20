@@ -23,6 +23,9 @@
     --radius-sm: 3px;
     --shadow-sm: 0 1px 2px rgba(15, 15, 15, 0.04);
     --page-padding: 1.25rem;
+    --scroll-thumb: rgba(55, 53, 47, 0.16);
+    --scroll-thumb-hover: rgba(55, 53, 47, 0.32);
+    --scroll-thumb-active: #2383e2;
     --font: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
@@ -44,6 +47,9 @@
     --note-bg: #28456c;
     --note-text: #e6edf5;
     --black-key-tint: rgba(255, 255, 255, 0.04);
+    --scroll-thumb: rgba(255, 255, 255, 0.16);
+    --scroll-thumb-hover: rgba(255, 255, 255, 0.32);
+    --scroll-thumb-active: #2383e2;
     --bar-even: rgba(255, 255, 255, 0.025);
     --bar-odd: transparent;
     }
@@ -66,6 +72,9 @@
     --note-bg: #28456c;
     --note-text: #e6edf5;
     --black-key-tint: rgba(255, 255, 255, 0.04);
+    --scroll-thumb: rgba(255, 255, 255, 0.16);
+    --scroll-thumb-hover: rgba(255, 255, 255, 0.32);
+    --scroll-thumb-active: #2383e2;
     --bar-even: rgba(255, 255, 255, 0.025);
     --bar-odd: transparent;
 }

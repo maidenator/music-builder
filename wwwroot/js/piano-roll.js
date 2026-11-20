@@ -15,6 +15,16 @@ export function init(grid, playhead, dotnetHelper, opts) {
     function snapPitch(px) { return maxPitch - Math.round(px / keyHeight); }
 
     const scroller = grid.parentElement;
+    const scrollContainer = grid.closest(".pr-scroll");
+
+    if (scrollContainer) {
+        let scrollTimer = null;
+        scrollContainer.addEventListener("scroll", () => {
+            scrollContainer.classList.add("is-scrolling");
+            if (scrollTimer) clearTimeout(scrollTimer);
+            scrollTimer = setTimeout(() => scrollContainer.classList.remove("is-scrolling"), 900);
+        }, { passive: true });
+    }
 
     // hover row highlight + ghost note
     const rowHover = document.createElement("div");

@@ -13,6 +13,55 @@
     position: relative;
     background: var(--bg);
     padding-left: var(--page-padding);
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+    transition: scrollbar-color 200ms ease;
+}
+
+.pr-scroll:hover,
+.pr-scroll.is-scrolling {
+    scrollbar-color: var(--scroll-thumb) transparent;
+}
+
+/* WebKit */
+.pr-scroll::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.pr-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.pr-scroll::-webkit-scrollbar-thumb {
+    background-color: transparent;
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    transition: background-color 200ms ease;
+}
+
+.pr-scroll:hover::-webkit-scrollbar-thumb,
+.pr-scroll.is-scrolling::-webkit-scrollbar-thumb {
+    background-color: var(--scroll-thumb);
+}
+
+.pr-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scroll-thumb-hover);
+}
+
+.pr-scroll::-webkit-scrollbar-thumb:active {
+    background-color: var(--scroll-thumb-active);
+}
+
+.pr-scroll::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+.pr-scroll::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .pr-ruler-row {
