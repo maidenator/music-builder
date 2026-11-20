@@ -16,6 +16,46 @@ export function init(grid, playhead, dotnetHelper, opts) {
 
     const scroller = grid.parentElement;
 
+    // hover row highlight + ghost note
+    const rowHover = document.createElement("div");
+    rowHover.className = "row-hover";
+    rowHover.style.display = "none";
+    const ghostNote = document.createElement("div");
+    ghostNote.className = "ghost-note";
+    ghostNote.style.display = "none";
+    grid.appendChild(rowHover);
+    grid.appendChild(ghostNote);
+
+    grid.addEventListener("mousemove", (e) => {
+        const rect = grid.getBoundingClientRect();
+        const y = e.clientY - rect.top + (scroller ? scroller.scrollTop : 0);
+        const x = e.clientX - rect.left + (scroller ? scroller.scrollLeft : 0);
+        const pitchRow = Math.floor(y / keyHeight);
+        const pitch = maxPitch - pitchRow;
+        if (pitch < minPitch || pitch > maxPitch) {
+            rowHover.style.display = "none";
+            ghostNote.style.display = "none";
+            return;
+        }
+        const top = pitchRow * keyHeight;
+        rowHover.style.top = top + "px";
+        rowHover.style.height = keyHeight + "px";
+        rowHover.style.display = "block";
+
+        const beat = Math.floor(x / beatWidth);
+        const left = beat * beatWidth;
+        ghostNote.style.left = (left + 2) + "px";
+        ghostNote.style.top = (top + 2) + "px";
+        ghostNote.style.width = (beatWidth - 4) + "px";
+        ghostNote.style.height = (keyHeight - 4) + "px";
+        ghostNote.style.display = "block";
+    });
+
+    grid.addEventListener("mouseleave", () => {
+        rowHover.style.display = "none";
+        ghostNote.style.display = "none";
+    });
+
     function contentCoords(e) {
         const rect = grid.getBoundingClientRect();
         return {

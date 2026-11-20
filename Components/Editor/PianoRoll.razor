@@ -19,7 +19,7 @@
                 @for (int p = MaxPitch; p >= MinPitch; p--)
                 {
                     var pitch = p;
-                    <div class="key @(IsBlack(pitch) ? "black" : "white")"
+                    <div class="key @(IsBlack(pitch) ? "black" : "white") @(pitch % 12 == 0 ? "c-key" : "")"
                          style="height:@(KeyHeight)px"
                          @onclick="() => PreviewKey(pitch)">
                         <span class="key-label">@NoteName(pitch)</span>
@@ -29,7 +29,11 @@
 
             <div class="pr-grid"
                  @ref="_grid"
-                 style="width:@(GridWidth)px;height:@(GridHeight)px">
+                 style="width:@(GridWidth)px;height:@(GridHeight)px;--bar-width:@(4 * BW)px">
+                @for (int p = MinPitch; p <= MaxPitch; p++)
+                {
+                    <div class="row @(IsBlack(p) ? "black-key" : "") @(p % 12 == 0 ? "c-key" : "")" style="top:@(((MaxPitch - p) * KeyHeight))px;height:@(KeyHeight)px"></div>
+                }
                 @for (int p = MinPitch; p <= MaxPitch; p++)
                 {
                     <div class="hline" style="top:@(((MaxPitch - p) * KeyHeight))px"></div>
@@ -43,7 +47,7 @@
                 {
                     <div
                          data-id="@note.Id"
-                         style="left:@(note.StartBeat * BW)px;top:@((MaxPitch - note.Pitch) * KeyHeight)px;width:@(Math.Max(note.DurationBeat * BW, 6))px;height:@(KeyHeight - 2)px"
+                         style="left:@(note.StartBeat * BW + 2)px;top:@((MaxPitch - note.Pitch) * KeyHeight + 2)px;width:@(Math.Max(note.DurationBeat * BW - 4, 6))px;height:@(KeyHeight - 4)px"
                          class="note @(IsSelected(note.Id) ? "selected" : "")"
                          title="@note.Instrument @NoteName(note.Pitch)">
                         <span class="note-label">@NoteName(note.Pitch)</span>
@@ -58,8 +62,8 @@
 @code {
     private const int MinPitch = 48;
     private const int MaxPitch = 84;
-    private const double KeyHeight = 14;
-    private const double BeatWidth = 40;
+    private const double KeyHeight = 28;
+    private const double BeatWidth = 64;
 
     private ElementReference _scroll;
     private ElementReference _grid;

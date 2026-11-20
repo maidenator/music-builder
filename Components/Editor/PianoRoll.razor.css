@@ -18,8 +18,12 @@
 .pr-ruler-row {
     display: flex;
     flex: 0 0 auto;
-    height: 16px;
+    height: 18px;
     align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: var(--bg);
 }
 
 .pr-ruler-spacer {
@@ -38,7 +42,7 @@
     color: var(--text-tertiary);
     border-left: 1px solid var(--border);
     padding-left: 4px;
-    line-height: 16px;
+    line-height: 18px;
 }
 
 .pr-body {
@@ -71,6 +75,7 @@
 .key.white { background: var(--bg-secondary); color: var(--text-secondary); }
 .key.black { background: var(--bg-tertiary); color: var(--text-secondary); }
 .key:hover { background: var(--bg-hover); }
+.key.c-key .key-label { font-weight: 700; color: var(--text); }
 
 .key-label {
     font-size: 11px;
@@ -80,8 +85,25 @@
 .pr-grid {
     position: relative;
     background: var(--bg);
+    background-image:
+        repeating-linear-gradient(to right,
+            var(--bar-even, rgba(0,0,0,0.015)) 0,
+            var(--bar-even, rgba(0,0,0,0.015)) var(--bar-width),
+            var(--bar-odd, transparent) var(--bar-width),
+            var(--bar-odd, transparent) calc(var(--bar-width) * 2));
     flex: 0 0 auto;
+    min-width: 100%;
+    min-height: 100%;
 }
+
+.row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+}
+.row.black-key { background: var(--black-key-tint, rgba(0,0,0,0.035)); }
+.row.c-key { border-top: 1px solid var(--border-strong); }
 
 .hline {
     position: absolute;
@@ -89,7 +111,7 @@
     right: 0;
     height: 1px;
     background: var(--border);
-    opacity: 0.4;
+    opacity: 0.35;
     pointer-events: none;
 }
 
@@ -99,17 +121,17 @@
     bottom: 0;
     width: 1px;
     background: var(--border);
-    opacity: 0.4;
+    opacity: 0.35;
     pointer-events: none;
 }
-.vline.bar { opacity: 0.9; background: var(--border-strong); }
+.vline.bar { opacity: 0.85; background: var(--border-strong); width: 1px; }
 
 .note {
     position: absolute;
     background: var(--note-bg);
     color: var(--note-text);
     border-radius: var(--radius-sm);
-    font-size: 11px;
+    font-size: 12px;
     display: flex;
     align-items: center;
     padding: 0 4px;
@@ -117,7 +139,7 @@
     user-select: none;
     box-sizing: border-box;
     overflow: hidden;
-    transition: filter 120ms ease, transform 80ms ease, box-shadow 120ms ease;
+    transition: filter 120ms ease, transform 80ms ease;
 }
 .note:hover { filter: brightness(0.97); }
 .note:active { cursor: grabbing; }
@@ -146,7 +168,28 @@
 }
 
 .note.selected {
-    box-shadow: 0 0 0 2px var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
+}
+
+.row-hover {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background: var(--bg-hover);
+    opacity: 0.6;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.ghost-note {
+    position: absolute;
+    background: var(--accent-soft);
+    border: 1px dashed var(--accent);
+    border-radius: var(--radius-sm);
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.5;
 }
 
 .marquee {
