@@ -8,22 +8,33 @@ export function init(grid, playhead, dotnetHelper, opts) {
     const totalBeats = opts.totalBeats || (opts.bars * 4);
 
     let dragging = null;
+    let selecting = null; // { startX, startY, marquee }
+    let didDrag = false;
 
     function snapBeat(px) { return Math.round(px / beatWidth); }
     function snapPitch(px) { return maxPitch - Math.round(px / keyHeight); }
 
     const scroller = grid.parentElement;
 
-    grid.addEventListener("click", (e) => {
-        if (e.target.closest(".note")) return;
+    function contentCoords(e) {
         const rect = grid.getBoundingClientRect();
-        const x = e.clientX - rect.left + (scroller ? scroller.scrollLeft : 0);
-        const y = e.clientY - rect.top + (scroller ? scroller.scrollTop : 0);
-        const beat = Math.floor(x / beatWidth);
-        const pitch = maxPitch - Math.floor(y / keyHeight);
+        return {
+            x: e.clientX - rect.left + (scroller ? scroller.scrollLeft : 0),
+            y: e.clientY - rect.top + (scroller ? scroller.scrollTop : 0)
+        };
+    }
+
+    // click to add note (only if not a drag-select)
+    grid.addEventListener("click", (e) => {
+        if (didDrag) { didDrag = false; return; }
+        if (e.target.closest(".note")) return;
+        const c = contentCoords(e);
+        const beat = Math.floor(c.x / beatWidth);
+        const pitch = maxPitch - Math.floor(c.y / keyHeight);
         dotnetHelper.invokeMethodAsync("OnGridClicked", beat, pitch);
     });
 
+    // right-click remove
     grid.addEventListener("contextmenu", (e) => {
         const noteEl = e.target.closest(".note");
         if (!noteEl) return;
@@ -31,7 +42,9 @@ export function init(grid, playhead, dotnetHelper, opts) {
         dotnetHelper.invokeMethodAsync("OnNoteDeleted", noteEl.dataset.id);
     });
 
+    // pointer down
     grid.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
         const noteEl = e.target.closest(".note");
         const resizeEl = e.target.closest(".note-resize");
         if (noteEl) {
@@ -52,54 +65,117 @@ export function init(grid, playhead, dotnetHelper, opts) {
             e.preventDefault();
             return;
         }
+        // start marquee selection on empty grid
+        const c = contentCoords(e);
+        const marquee = document.createElement("div");
+        marquee.className = "marquee";
+        marquee.style.left = c.x + "px";
+        marquee.style.top = c.y + "px";
+        marquee.style.width = "0px";
+        marquee.style.height = "0px";
+        grid.appendChild(marquee);
+        selecting = { startX: c.x, startY: c.y, marquee, pointerId: e.pointerId };
+        grid.setPointerCapture(e.pointerId);
     });
 
     function onMove(e) {
-        if (!dragging) return;
-        const dx = e.clientX - dragging.startX;
-        const dy = e.clientY - dragging.startY;
-        if (dragging.mode === "move") {
-            let newLeft = dragging.origLeft + dx;
-            let newTop = dragging.origTop + dy;
-            newLeft = Math.round(newLeft / beatWidth) * beatWidth;
-            newTop = Math.round(newTop / keyHeight) * keyHeight;
-            const maxLeft = (totalBeats * beatWidth) - beatWidth;
-            newLeft = Math.max(0, Math.min(maxLeft, newLeft));
-            const maxTop = (maxPitch - minPitch) * keyHeight;
-            newTop = Math.max(0, Math.min(maxTop, newTop));
-            dragging.el.style.left = newLeft + "px";
-            dragging.el.style.top = newTop + "px";
-        } else {
-            let newWidth = dragging.origWidth + dx;
-            newWidth = Math.max(beatWidth * 0.25, Math.round(newWidth / beatWidth) * beatWidth);
-            dragging.el.style.width = newWidth + "px";
+        if (dragging) {
+            const dx = e.clientX - dragging.startX;
+            const dy = e.clientY - dragging.startY;
+            if (dragging.mode === "move") {
+                let newLeft = dragging.origLeft + dx;
+                let newTop = dragging.origTop + dy;
+                newLeft = Math.round(newLeft / beatWidth) * beatWidth;
+                newTop = Math.round(newTop / keyHeight) * keyHeight;
+                const maxLeft = (totalBeats * beatWidth) - beatWidth;
+                newLeft = Math.max(0, Math.min(maxLeft, newLeft));
+                const maxTop = (maxPitch - minPitch) * keyHeight;
+                newTop = Math.max(0, Math.min(maxTop, newTop));
+                dragging.el.style.left = newLeft + "px";
+                dragging.el.style.top = newTop + "px";
+            } else {
+                let newWidth = dragging.origWidth + dx;
+                newWidth = Math.max(beatWidth * 0.25, Math.round(newWidth / beatWidth) * beatWidth);
+                dragging.el.style.width = newWidth + "px";
+            }
+            return;
+        }
+        if (selecting) {
+            const c = contentCoords(e);
+            const x = Math.min(selecting.startX, c.x);
+            const y = Math.min(selecting.startY, c.y);
+            const w = Math.abs(c.x - selecting.startX);
+            const h = Math.abs(c.y - selecting.startY);
+            if (w > 3 || h > 3) didDrag = true;
+            selecting.marquee.style.left = x + "px";
+            selecting.marquee.style.top = y + "px";
+            selecting.marquee.style.width = w + "px";
+            selecting.marquee.style.height = h + "px";
         }
     }
 
     function onUp(e) {
-        if (!dragging) return;
-        const el = dragging.el;
-        const id = dragging.id;
-        el.classList.remove("is-dragging");
-        try { el.releasePointerCapture(e.pointerId); } catch { }
-        const left = parseFloat(el.style.left);
-        const top = parseFloat(el.style.top);
-        const width = parseFloat(el.style.width);
-        const pitch = snapPitch(top);
-        const startBeat = snapBeat(left);
-        const durationBeat = Math.max(0.25, width / beatWidth);
-        dragging = null;
-        dotnetHelper.invokeMethodAsync("OnNoteChanged", id, pitch, startBeat, durationBeat);
+        if (dragging) {
+            const el = dragging.el;
+            const id = dragging.id;
+            el.classList.remove("is-dragging");
+            try { el.releasePointerCapture(e.pointerId); } catch { }
+            const left = parseFloat(el.style.left);
+            const top = parseFloat(el.style.top);
+            const width = parseFloat(el.style.width);
+            const pitch = snapPitch(top);
+            const startBeat = snapBeat(left);
+            const durationBeat = Math.max(0.25, width / beatWidth);
+            dragging = null;
+            dotnetHelper.invokeMethodAsync("OnNoteChanged", id, pitch, startBeat, durationBeat);
+            return;
+        }
+        if (selecting) {
+            try { grid.releasePointerCapture(selecting.pointerId); } catch { }
+            const m = selecting.marquee;
+            const mRect = { left: parseFloat(m.style.left), top: parseFloat(m.style.top), width: parseFloat(m.style.width), height: parseFloat(m.style.height) };
+            const right = mRect.left + mRect.width;
+            const bottom = mRect.top + mRect.height;
+            const ids = [];
+            grid.querySelectorAll(".note").forEach((noteEl) => {
+                const nLeft = parseFloat(noteEl.style.left);
+                const nTop = parseFloat(noteEl.style.top);
+                const nRight = nLeft + parseFloat(noteEl.style.width);
+                const nBottom = nTop + parseFloat(noteEl.style.height);
+                if (nLeft < right && nRight > mRect.left && nTop < bottom && nBottom > mRect.top) {
+                    ids.push(noteEl.dataset.id);
+                }
+            });
+            m.remove();
+            selecting = null;
+            if (didDrag) {
+                dotnetHelper.invokeMethodAsync("SetSelection", ids);
+            }
+        }
     }
 
     grid.addEventListener("pointermove", onMove);
     grid.addEventListener("pointerup", onUp);
     grid.addEventListener("pointercancel", onUp);
 
+    // keyboard shortcuts
+    document.addEventListener("keydown", (e) => {
+        const t = e.target;
+        if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
+        if (e.ctrlKey || e.metaKey) {
+            if (e.key === "c" || e.key === "C") { e.preventDefault(); dotnetHelper.invokeMethodAsync("CopySelection"); }
+            else if (e.key === "v" || e.key === "V") { e.preventDefault(); dotnetHelper.invokeMethodAsync("PasteSelection"); }
+            else if (e.key === "a" || e.key === "A") { e.preventDefault(); const ids = Array.from(grid.querySelectorAll(".note")).map(n => n.dataset.id); dotnetHelper.invokeMethodAsync("SetSelection", ids); }
+        } else if (e.key === "Delete" || e.key === "Backspace") {
+            e.preventDefault(); dotnetHelper.invokeMethodAsync("DeleteSelected");
+        } else if (e.key === "Escape") {
+            dotnetHelper.invokeMethodAsync("ClearSelection");
+        }
+    });
+
     // playhead animation
     if (playhead) {
         playhead.style.display = "none";
-        let rafId = null;
         function tick() {
             const p = audio.getPlayhead();
             if (p && p.playing) {
@@ -113,9 +189,9 @@ export function init(grid, playhead, dotnetHelper, opts) {
             } else {
                 playhead.style.display = "none";
             }
-            rafId = requestAnimationFrame(tick);
+            requestAnimationFrame(tick);
         }
-        rafId = requestAnimationFrame(tick);
+        requestAnimationFrame(tick);
     }
 
     return { destroy() { } };

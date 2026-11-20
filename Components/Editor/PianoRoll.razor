@@ -1,3 +1,4 @@
+@using music_builder.Models
 @inject music_builder.Services.ProjectState State
 @inject music_builder.Services.AudioService Audio
 @implements IDisposable
@@ -35,9 +36,10 @@
             <div class="playhead" @ref="_playhead"></div>
             @foreach (var note in State.Current.Notes)
             {
-                <div class="note"
+                <div
                      data-id="@note.Id"
                      style="left:@(note.StartBeat * BW)px;top:@((MaxPitch - note.Pitch) * KeyHeight)px;width:@(Math.Max(note.DurationBeat * BW, 6))px;height:@(KeyHeight - 2)px"
+                     class="note @(IsSelected(note.Id) ? "selected" : "")"
                      title="@note.Instrument @NoteName(note.Pitch)">
                     <span class="note-label">@note.Instrument</span>
                     <div class="note-resize"></div>
@@ -128,6 +130,73 @@
     {
         if (Guid.TryParse(id, out var guid)) State.RemoveNote(guid);
     }
+
+    private HashSet<Guid> _selected = new();
+    private List<NoteBlock> _clipboard = new();
+    private int _pasteOffset = 0;
+
+    private bool IsSelected(Guid id) => _selected.Contains(id);
+
+    [JSInvokable]
+    public void SetSelection(string[] ids)
+    {
+        _selected.Clear();
+        foreach (var s in ids ?? Array.Empty<string>())
+        {
+            if (Guid.TryParse(s, out var g)) _selected.Add(g);
+        }
+        InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void ClearSelection()
+    {
+        _selected.Clear();
+        InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void CopySelection()
+    {
+        _clipboard = State.Current.Notes.Where(n => _selected.Contains(n.Id)).Select(CloneNote).ToList();
+        _pasteOffset = 0;
+    }
+
+    [JSInvokable]
+    public void PasteSelection()
+    {
+        if (_clipboard.Count == 0) return;
+        _pasteOffset++;
+        var newIds = new List<Guid>();
+        foreach (var n in _clipboard)
+        {
+            var clone = CloneNote(n);
+            clone.Id = Guid.NewGuid();
+            clone.StartBeat += _pasteOffset;
+            State.Current.Notes.Add(clone);
+            newIds.Add(clone.Id);
+        }
+        _selected = new HashSet<Guid>(newIds);
+        State.Notify();
+        InvokeAsync(StateHasChanged);
+    }
+
+    [JSInvokable]
+    public void DeleteSelected()
+    {
+        foreach (var id in _selected.ToList()) State.RemoveNote(id);
+        _selected.Clear();
+        InvokeAsync(StateHasChanged);
+    }
+
+    private static NoteBlock CloneNote(NoteBlock n) => new NoteBlock
+    {
+        Pitch = n.Pitch,
+        StartBeat = n.StartBeat,
+        DurationBeat = n.DurationBeat,
+        Instrument = n.Instrument,
+        Velocity = n.Velocity
+    };
 
     public void Dispose()
     {
