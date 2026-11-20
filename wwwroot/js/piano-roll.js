@@ -9,6 +9,18 @@ export function init(grid, dotnetHelper, opts) {
     function snapBeat(px) { return Math.round(px / beatWidth); }
     function snapPitch(px) { return maxPitch - Math.round(px / keyHeight); }
 
+    const scroller = grid.parentElement;
+
+    grid.addEventListener("click", (e) => {
+        if (e.target.closest(".note")) return;
+        const rect = grid.getBoundingClientRect();
+        const x = e.clientX - rect.left + (scroller ? scroller.scrollLeft : 0);
+        const y = e.clientY - rect.top + (scroller ? scroller.scrollTop : 0);
+        const beat = Math.floor(x / beatWidth);
+        const pitch = maxPitch - Math.floor(y / keyHeight);
+        dotnetHelper.invokeMethodAsync("OnGridClicked", beat, pitch);
+    });
+
     grid.addEventListener("pointerdown", (e) => {
         const noteEl = e.target.closest(".note");
         const resizeEl = e.target.closest(".note-resize");

@@ -23,8 +23,7 @@
 
         <div class="pr-grid"
              @ref="_grid"
-             style="width:@(GridWidth)px;height:@(GridHeight)px"
-             @onclick="OnGridClick">
+             style="width:@(GridWidth)px;height:@(GridHeight)px">
             @for (int p = MinPitch; p <= MaxPitch; p++)
             {
                 <div class="hline" style="top:@(((MaxPitch - p) * KeyHeight))px"></div>
@@ -105,11 +104,9 @@
         await Audio.PreviewAsync(State.SelectedInstrument.ToString(), pitch);
     }
 
-    private async Task OnGridClick(MouseEventArgs e)
+    [JSInvokable]
+    public async Task OnGridClicked(int beat, int pitch)
     {
-        double bw = BeatWidth * State.Zoom;
-        int beat = (int)Math.Floor(e.OffsetX / bw);
-        int pitch = MaxPitch - (int)Math.Floor(e.OffsetY / KeyHeight);
         if (pitch < MinPitch || pitch > MaxPitch) return;
         if (beat < 0 || beat >= TotalBeats) return;
         State.AddNote(pitch, beat, 1);
