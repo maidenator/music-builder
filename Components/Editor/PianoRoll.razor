@@ -4,47 +4,53 @@
 @implements IDisposable
 
 <div class="editor">
-    <div class="pr-toolbar">
-        <span class="pr-title">Piano Roll</span>
-        <span class="pr-info">BPM @State.Current.Bpm | @State.Current.Bars bars</span>
-    </div>
-
     <div class="pr-scroll" @ref="_scroll">
-        <div class="pr-keyboard">
-            @for (int p = MaxPitch; p >= MinPitch; p--)
-            {
-                var pitch = p;
-                <div class="key @(IsBlack(pitch) ? "black" : "white")"
-                     style="height:@(KeyHeight)px"
-                     @onclick="() => PreviewKey(pitch)">
-                    <span class="key-label">@NoteName(pitch)</span>
-                </div>
-            }
+        <div class="pr-ruler-row">
+            <div class="pr-ruler-spacer"></div>
+            <div class="pr-ruler" style="width:@(GridWidth)px">
+                @for (int b = 1; b <= State.Current.Bars; b++)
+                {
+                    <span class="ruler-bar" style="width:@(4 * BW)px">@b</span>
+                }
+            </div>
         </div>
+        <div class="pr-body">
+            <div class="pr-keyboard">
+                @for (int p = MaxPitch; p >= MinPitch; p--)
+                {
+                    var pitch = p;
+                    <div class="key @(IsBlack(pitch) ? "black" : "white")"
+                         style="height:@(KeyHeight)px"
+                         @onclick="() => PreviewKey(pitch)">
+                        <span class="key-label">@NoteName(pitch)</span>
+                    </div>
+                }
+            </div>
 
-        <div class="pr-grid"
-             @ref="_grid"
-             style="width:@(GridWidth)px;height:@(GridHeight)px">
-            @for (int p = MinPitch; p <= MaxPitch; p++)
-            {
-                <div class="hline" style="top:@(((MaxPitch - p) * KeyHeight))px"></div>
-            }
-            @for (int b = 0; b <= TotalBeats; b++)
-            {
-                <div class="vline @(b % 4 == 0 ? "bar" : "")" style="left:@(b * BW)px"></div>
-            }
-            <div class="playhead" @ref="_playhead"></div>
-            @foreach (var note in State.Current.Notes)
-            {
-                <div
-                     data-id="@note.Id"
-                     style="left:@(note.StartBeat * BW)px;top:@((MaxPitch - note.Pitch) * KeyHeight)px;width:@(Math.Max(note.DurationBeat * BW, 6))px;height:@(KeyHeight - 2)px"
-                     class="note @(IsSelected(note.Id) ? "selected" : "")"
-                     title="@note.Instrument @NoteName(note.Pitch)">
-                    <span class="note-label">@note.Instrument</span>
-                    <div class="note-resize"></div>
-                </div>
-            }
+            <div class="pr-grid"
+                 @ref="_grid"
+                 style="width:@(GridWidth)px;height:@(GridHeight)px">
+                @for (int p = MinPitch; p <= MaxPitch; p++)
+                {
+                    <div class="hline" style="top:@(((MaxPitch - p) * KeyHeight))px"></div>
+                }
+                @for (int b = 0; b <= TotalBeats; b++)
+                {
+                    <div class="vline @(b % 4 == 0 ? "bar" : "")" style="left:@(b * BW)px"></div>
+                }
+                <div class="playhead" @ref="_playhead"></div>
+                @foreach (var note in State.Current.Notes)
+                {
+                    <div
+                         data-id="@note.Id"
+                         style="left:@(note.StartBeat * BW)px;top:@((MaxPitch - note.Pitch) * KeyHeight)px;width:@(Math.Max(note.DurationBeat * BW, 6))px;height:@(KeyHeight - 2)px"
+                         class="note @(IsSelected(note.Id) ? "selected" : "")"
+                         title="@note.Instrument @NoteName(note.Pitch)">
+                        <span class="note-label">@NoteName(note.Pitch)</span>
+                        <div class="note-resize"></div>
+                    </div>
+                }
+            </div>
         </div>
     </div>
 </div>

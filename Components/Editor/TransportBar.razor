@@ -5,7 +5,7 @@
 
 <div class="editor-header">
     <h1 class="page-title">Piano Roll</h1>
-    <span class="page-meta">@State.Current.Bpm BPM · @State.Current.Bars bars</span>
+    <span class="page-meta">@State.Current.Bpm BPM | @State.Current.Bars bars</span>
 </div>
 
 <div class="transport">
@@ -51,6 +51,11 @@
                 }
             </select>
         </label>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="transport-group">
         <button class="btn" onclick="window.toggleTheme && window.toggleTheme()" title="Toggle theme">Theme</button>
     </div>
 </div>
