@@ -4,6 +4,7 @@
 @using music_builder.Components.Editor
 @inject music_builder.Services.ProjectState State
 @inject music_builder.Services.ProjectStorageService Storage
+@inject music_builder.Services.AudioService Audio
 @implements IAsyncDisposable
 
 <PageTitle>Music Builder</PageTitle>
@@ -17,6 +18,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
+        try { await Audio.InitAsync(); } catch { }
         var json = await Storage.LoadAsync();
         if (!string.IsNullOrWhiteSpace(json))
         {

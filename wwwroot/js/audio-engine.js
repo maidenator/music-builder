@@ -139,6 +139,15 @@ function playDrum(ctx, midi, velocity, startTime, duration, gain) {
 
 export function init() {
     ensureContext();
+    if (typeof window !== "undefined") {
+        window.__audioEnsure = ensureContext;
+        if (!window.__audioUnlockRegistered) {
+            window.__audioUnlockRegistered = true;
+            const unlock = () => { try { ensureContext(); } catch (e) { } };
+            document.addEventListener("click", unlock, true);
+            document.addEventListener("keydown", unlock, true);
+        }
+    }
     return true;
 }
 
