@@ -105,3 +105,14 @@
     cursor: ew-resize;
     background: rgba(255,255,255,0.25);
 }
+
+.playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #e85d5d;
+    pointer-events: none;
+    z-index: 5;
+    box-shadow: 0 0 4px rgba(232,93,93,0.6);
+}

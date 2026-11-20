@@ -1,5 +1,8 @@
 let audioCtx = null;
 let activeSources = [];
+let playbackStart = 0;
+let playbackBpm = 120;
+let isPlaying = false;
 
 function ensureContext() {
     if (!audioCtx) {
@@ -149,6 +152,7 @@ export function stop() {
         try { s.stop(); } catch (e) { /* already stopped */ }
     }
     activeSources = [];
+    isPlaying = false;
 }
 
 export function playSequence(notesJson, bpm) {
@@ -158,6 +162,9 @@ export function playSequence(notesJson, bpm) {
     try { notes = JSON.parse(notesJson); } catch (e) { notes = []; }
     const secPerBeat = 60 / bpm;
     const start = ctx.currentTime + 0.1;
+    playbackStart = start;
+    playbackBpm = bpm;
+    isPlaying = true;
     for (const n of notes) {
         const t = start + (n.StartBeat || n.startBeat || 0) * secPerBeat;
         const dur = (n.DurationBeat || n.durationBeat || 1) * secPerBeat;
@@ -166,4 +173,10 @@ export function playSequence(notesJson, bpm) {
         const vel = (n.Velocity != null ? n.Velocity : n.velocity) ?? 0.8;
         playTone(ctx, inst, midi, vel, t, Math.max(dur, 0.05));
     }
+}
+
+export function getPlayhead() {
+    if (!isPlaying || !audioCtx) return { playing: false, currentBeat: 0, bpm: playbackBpm };
+    const currentBeat = (audioCtx.currentTime - playbackStart) * (playbackBpm / 60);
+    return { playing: true, currentBeat, bpm: playbackBpm };
 }

@@ -1,10 +1,13 @@
-export function init(grid, dotnetHelper, opts) {
+import * as audio from "./audio-engine.js";
+
+export function init(grid, playhead, dotnetHelper, opts) {
     const beatWidth = opts.beatWidth;
     const keyHeight = opts.keyHeight;
     const minPitch = opts.minPitch;
     const maxPitch = opts.maxPitch;
+    const totalBeats = opts.totalBeats || (opts.bars * 4);
 
-    let dragging = null; // { el, mode, startX, startY, origLeft, origTop, origWidth, id }
+    let dragging = null;
 
     function snapBeat(px) { return Math.round(px / beatWidth); }
     function snapPitch(px) { return maxPitch - Math.round(px / keyHeight); }
@@ -42,7 +45,6 @@ export function init(grid, dotnetHelper, opts) {
             e.preventDefault();
             return;
         }
-        // grid click handled by blazor; do nothing here
     });
 
     function onMove(e) {
@@ -52,11 +54,9 @@ export function init(grid, dotnetHelper, opts) {
         if (dragging.mode === "move") {
             let newLeft = dragging.origLeft + dx;
             let newTop = dragging.origTop + dy;
-            // snap
             newLeft = Math.round(newLeft / beatWidth) * beatWidth;
             newTop = Math.round(newTop / keyHeight) * keyHeight;
-            // clamp
-            const maxLeft = (opts.bars * 4 * beatWidth) - beatWidth;
+            const maxLeft = (totalBeats * beatWidth) - beatWidth;
             newLeft = Math.max(0, Math.min(maxLeft, newLeft));
             const maxTop = (maxPitch - minPitch) * keyHeight;
             newTop = Math.max(0, Math.min(maxTop, newTop));
@@ -89,7 +89,27 @@ export function init(grid, dotnetHelper, opts) {
     grid.addEventListener("pointerup", onUp);
     grid.addEventListener("pointercancel", onUp);
 
-    return { destroy() {
-        grid.removeEventListener("pointerdown", () => {});
-    } };
+    // playhead animation
+    if (playhead) {
+        playhead.style.display = "none";
+        let rafId = null;
+        function tick() {
+            const p = audio.getPlayhead();
+            if (p && p.playing) {
+                const left = p.currentBeat * beatWidth;
+                playhead.style.left = left + "px";
+                playhead.style.display = "block";
+                if (p.currentBeat >= totalBeats) {
+                    audio.stop();
+                    playhead.style.display = "none";
+                }
+            } else {
+                playhead.style.display = "none";
+            }
+            rafId = requestAnimationFrame(tick);
+        }
+        rafId = requestAnimationFrame(tick);
+    }
+
+    return { destroy() { } };
 }
