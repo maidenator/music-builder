@@ -111,6 +111,11 @@ export function init(grid, playhead, dotnetHelper, opts) {
     // pointer down
     grid.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
+
+        // Reset per gesture: a marquee released outside the grid never fires the
+        // click that used to clear this flag, which swallowed the next click.
+        didDrag = false;
+
         const noteEl = e.target.closest(".note");
         const resizeEl = e.target.closest(".note-resize");
         if (noteEl) {
