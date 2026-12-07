@@ -101,13 +101,22 @@
     {
         if (State.IsPlaying) await Stop();
         State.NewProject();
+        // Otherwise the next page load would restore the project that "New" just discarded.
+        await Storage.ClearAsync();
         SetStatus("Started a new project.");
     }
 
     private async Task Save()
     {
-        await Storage.SaveAsync(ProjectJson.Serialize(State.Current));
-        SetStatus("Saved to this browser.");
+        var saved = await Storage.SaveAsync(ProjectJson.Serialize(State.Current));
+        if (saved)
+        {
+            SetStatus("Saved to this browser.");
+        }
+        else
+        {
+            SetStatus("Save failed: browser storage is unavailable.", isError: true);
+        }
     }
 
     private async Task Export()

@@ -21,15 +21,17 @@ public class ProjectStorageService
         }
     }
 
-    public async Task SaveAsync(string json)
+    public async Task<bool> SaveAsync(string json)
     {
         try
         {
             await _js.InvokeVoidAsync("localStorage.setItem", Key, json);
+            return true;
         }
         catch
         {
-            // ignore (prerender / unavailable)
+            // Unavailable during prerender, in private mode, or when the quota is full.
+            return false;
         }
     }
 
