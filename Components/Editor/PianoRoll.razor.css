@@ -188,6 +188,7 @@
     user-select: none;
     box-sizing: border-box;
     overflow: hidden;
+    touch-action: none; /* let pointer events own note dragging on touch devices */
     transition: filter 120ms ease, transform 80ms ease;
 }
 .note:hover { filter: brightness(0.97); }
@@ -248,4 +249,10 @@
     pointer-events: none;
     z-index: 4;
     border-radius: var(--radius-sm);
+}
+
+@media (pointer: coarse) {
+    .note-resize {
+        width: 14px; /* 6px is not a reliable touch target */
+    }
 }

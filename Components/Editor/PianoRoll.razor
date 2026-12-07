@@ -49,6 +49,7 @@
                 @foreach (var note in State.Current.Notes)
                 {
                     <div
+                         @key="note.Id"
                          data-id="@note.Id"
                          style="left:@(note.StartBeat * BW + 2)px;top:@((MaxPitch - note.Pitch) * KeyHeight + 2)px;width:@(Math.Max(note.DurationBeat * BW - 4, 6))px;height:@(KeyHeight - 4)px"
                          class="note @(IsSelected(note.Id) ? "selected" : "")"
@@ -205,13 +206,17 @@
     public void PasteSelection()
     {
         if (_clipboard.Count == 0) return;
+
         _pasteOffset++;
+        var room = Math.Max(0, MaxStartBeat - _clipboard.Max(n => n.StartBeat));
+        if (_pasteOffset > room) _pasteOffset = (int)Math.Floor(room);
+
         var newIds = new List<Guid>();
         foreach (var n in _clipboard)
         {
             var clone = CloneNote(n);
             clone.Id = Guid.NewGuid();
-            clone.StartBeat += _pasteOffset;
+            clone.StartBeat = Math.Clamp(clone.StartBeat + _pasteOffset, 0, MaxStartBeat);
             State.Current.Notes.Add(clone);
             newIds.Add(clone.Id);
         }
