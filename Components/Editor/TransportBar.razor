@@ -163,6 +163,8 @@
     private void ClampBars()
     {
         State.Current.Bars = Math.Clamp(State.Current.Bars, 1, MusicProject.MaxBars);
+        // Shrinking the grid must not strand notes past the new last bar.
+        State.Current.Normalize();
         State.Notify();
     }
 

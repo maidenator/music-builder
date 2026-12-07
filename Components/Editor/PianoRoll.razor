@@ -74,8 +74,10 @@
     private IJSObjectReference? _module;
     private IJSObjectReference? _instance;
     private DotNetObjectReference<PianoRoll>? _dotnetRef;
+    private int _lastTotalBeats;
 
     private int TotalBeats => State.Current.Bars * 4;
+    private double MaxStartBeat => Math.Max(0, TotalBeats - 0.25);
     private double GridWidth => TotalBeats * BeatWidth;
     private double GridHeight => (MaxPitch - MinPitch + 1) * KeyHeight;
     private double BW => BeatWidth;
@@ -91,18 +93,37 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-        _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/piano-roll.js");
-        _dotnetRef = DotNetObjectReference.Create(this);
-        _instance = await _module.InvokeAsync<IJSObjectReference>("init", _grid, _playhead, _dotnetRef, new
+        if (firstRender)
         {
-            beatWidth = BeatWidth,
-            keyHeight = KeyHeight,
-            minPitch = MinPitch,
-            maxPitch = MaxPitch,
-            bars = State.Current.Bars,
-            totalBeats = TotalBeats
-        });
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/piano-roll.js");
+            _dotnetRef = DotNetObjectReference.Create(this);
+            _instance = await _module.InvokeAsync<IJSObjectReference>("init", _grid, _playhead, _dotnetRef, new
+            {
+                beatWidth = BeatWidth,
+                keyHeight = KeyHeight,
+                minPitch = MinPitch,
+                maxPitch = MaxPitch,
+                bars = State.Current.Bars,
+                totalBeats = TotalBeats
+            });
+            _lastTotalBeats = TotalBeats;
+            return;
+        }
+
+        // The JS side clamps dragging to the bar count it was initialised with,
+        // so keep it in sync when the user changes the number of bars.
+        if (_instance is not null && _lastTotalBeats != TotalBeats)
+        {
+            _lastTotalBeats = TotalBeats;
+            try
+            {
+                await _instance.InvokeVoidAsync("setTotalBeats", TotalBeats);
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit went away between renders; there is nothing left to sync.
+            }
+        }
     }
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -142,7 +163,11 @@
     public void OnNoteChanged(string id, int pitch, double startBeat, double durationBeat)
     {
         if (!Guid.TryParse(id, out var guid)) return;
-        State.UpdateNote(guid, Math.Clamp(pitch, MinPitch, MaxPitch), Math.Max(0, startBeat), Math.Max(0.25, durationBeat));
+        State.UpdateNote(
+            guid,
+            Math.Clamp(pitch, MinPitch, MaxPitch),
+            Math.Clamp(startBeat, 0, MaxStartBeat),
+            Math.Clamp(durationBeat, 0.25, TotalBeats));
     }
 
     [JSInvokable]

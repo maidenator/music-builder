@@ -5,7 +5,7 @@ export function init(grid, playhead, dotnetHelper, opts) {
     const keyHeight = opts.keyHeight;
     const minPitch = opts.minPitch;
     const maxPitch = opts.maxPitch;
-    const totalBeats = opts.totalBeats || (opts.bars * 4);
+    let totalBeats = opts.totalBeats || (opts.bars * 4);
 
     let dragging = null;
     let selecting = null; // { startX, startY, marquee }
@@ -308,6 +308,10 @@ export function init(grid, playhead, dotnetHelper, opts) {
     }
 
     return {
+        setTotalBeats(value) {
+            const next = Number(value);
+            if (Number.isFinite(next) && next > 0) totalBeats = next;
+        },
         destroy() {
             disposed = true;
             if (rafId) cancelAnimationFrame(rafId);
