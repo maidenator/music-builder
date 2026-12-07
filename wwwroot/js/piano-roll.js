@@ -10,6 +10,20 @@ export function init(grid, playhead, dotnetHelper, opts) {
     let dragging = null;
     let selecting = null; // { startX, startY, marquee }
     let didDrag = false;
+    let rafId = 0;
+    let wasPlaying = false;
+    let disposed = false;
+    let scrollContainerEl = null;
+    let onScroll = null;
+
+    // Blazor may have already torn down the circuit when a late event fires;
+    // never let that surface as an unhandled rejection.
+    function send(method, ...args) {
+        if (disposed) return;
+        try {
+            dotnetHelper.invokeMethodAsync(method, ...args).catch(() => { });
+        } catch (e) { }
+    }
 
     function snapBeat(px) { return Math.round(px / beatWidth); }
     function snapPitch(px) { return maxPitch - Math.round(px / keyHeight); }
@@ -19,11 +33,13 @@ export function init(grid, playhead, dotnetHelper, opts) {
 
     if (scrollContainer) {
         let scrollTimer = null;
-        scrollContainer.addEventListener("scroll", () => {
+        scrollContainerEl = scrollContainer;
+        onScroll = () => {
             scrollContainer.classList.add("is-scrolling");
             if (scrollTimer) clearTimeout(scrollTimer);
             scrollTimer = setTimeout(() => scrollContainer.classList.remove("is-scrolling"), 900);
-        }, { passive: true });
+        };
+        scrollContainerEl.addEventListener("scroll", onScroll, { passive: true });
     }
 
     const rowHover = grid.querySelector(".row-hover");
@@ -81,7 +97,7 @@ export function init(grid, playhead, dotnetHelper, opts) {
         const c = contentCoords(e);
         const beat = Math.floor(c.x / beatWidth);
         const pitch = maxPitch - Math.floor(c.y / keyHeight);
-        dotnetHelper.invokeMethodAsync("OnGridClicked", beat, pitch);
+        send("OnGridClicked", beat, pitch);
     });
 
     // right-click remove
@@ -89,7 +105,7 @@ export function init(grid, playhead, dotnetHelper, opts) {
         const noteEl = e.target.closest(".note");
         if (!noteEl) return;
         e.preventDefault();
-        dotnetHelper.invokeMethodAsync("OnNoteDeleted", noteEl.dataset.id);
+        send("OnNoteDeleted", noteEl.dataset.id);
     });
 
     // pointer down
@@ -209,7 +225,7 @@ export function init(grid, playhead, dotnetHelper, opts) {
                     const pitch = snapPitch(top);
                     const startBeat = snapBeat(left);
                     const durationBeat = Math.max(0.25, width / beatWidth);
-                    dotnetHelper.invokeMethodAsync("OnNoteChanged", item.id, pitch, startBeat, durationBeat);
+                    send("OnNoteChanged", item.id, pitch, startBeat, durationBeat);
                 }
             } else {
                 const el = dragging.el;
@@ -219,7 +235,7 @@ export function init(grid, playhead, dotnetHelper, opts) {
                 const pitch = snapPitch(top);
                 const startBeat = snapBeat(left);
                 const durationBeat = Math.max(0.25, width / beatWidth);
-                dotnetHelper.invokeMethodAsync("OnNoteChanged", id, pitch, startBeat, durationBeat);
+                send("OnNoteChanged", id, pitch, startBeat, durationBeat);
             }
             dragging = null;
             return;
@@ -243,7 +259,7 @@ export function init(grid, playhead, dotnetHelper, opts) {
             m.style.display = "none";
             selecting = null;
             if (didDrag) {
-                dotnetHelper.invokeMethodAsync("SetSelection", ids);
+                send("SetSelection", ids);
             }
         }
     }
@@ -253,40 +269,52 @@ export function init(grid, playhead, dotnetHelper, opts) {
     grid.addEventListener("pointercancel", onUp);
 
     // keyboard shortcuts
-    document.addEventListener("keydown", (e) => {
+    function onKeyDown(e) {
         const t = e.target;
         if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) return;
         if (e.ctrlKey || e.metaKey) {
-            if (e.key === "c" || e.key === "C") { e.preventDefault(); dotnetHelper.invokeMethodAsync("CopySelection"); }
-            else if (e.key === "v" || e.key === "V") { e.preventDefault(); dotnetHelper.invokeMethodAsync("PasteSelection"); }
-            else if (e.key === "a" || e.key === "A") { e.preventDefault(); const ids = Array.from(grid.querySelectorAll(".note")).map(n => n.dataset.id); dotnetHelper.invokeMethodAsync("SetSelection", ids); }
+            if (e.key === "c" || e.key === "C") { e.preventDefault(); send("CopySelection"); }
+            else if (e.key === "v" || e.key === "V") { e.preventDefault(); send("PasteSelection"); }
+            else if (e.key === "a" || e.key === "A") { e.preventDefault(); const ids = Array.from(grid.querySelectorAll(".note")).map(n => n.dataset.id); send("SetSelection", ids); }
         } else if (e.key === "Delete" || e.key === "Backspace") {
-            e.preventDefault(); dotnetHelper.invokeMethodAsync("DeleteSelected");
+            e.preventDefault(); send("DeleteSelected");
         } else if (e.key === "Escape") {
-            dotnetHelper.invokeMethodAsync("ClearSelection");
+            send("ClearSelection");
         }
-    });
+    }
 
-    // playhead animation
+    document.addEventListener("keydown", onKeyDown);
+
+    // playhead animation (visual only — the audio clock owns playback)
     if (playhead) {
         playhead.style.display = "none";
         function tick() {
+            if (disposed) return;
             const p = audio.getPlayhead();
             if (p && p.playing) {
-                const left = p.currentBeat * beatWidth;
-                playhead.style.left = left + "px";
+                wasPlaying = true;
+                playhead.style.left = (p.currentBeat * beatWidth) + "px";
                 playhead.style.display = "block";
-                if (p.currentBeat >= totalBeats) {
-                    audio.stop();
-                    playhead.style.display = "none";
-                }
             } else {
                 playhead.style.display = "none";
+                if (wasPlaying) {
+                    wasPlaying = false;
+                    send("OnPlaybackEnded");
+                }
             }
-            requestAnimationFrame(tick);
+            rafId = requestAnimationFrame(tick);
         }
-        requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
     }
 
-    return { destroy() { } };
+    return {
+        destroy() {
+            disposed = true;
+            if (rafId) cancelAnimationFrame(rafId);
+            document.removeEventListener("keydown", onKeyDown);
+            if (scrollContainerEl && onScroll) {
+                scrollContainerEl.removeEventListener("scroll", onScroll);
+            }
+        }
+    };
 }

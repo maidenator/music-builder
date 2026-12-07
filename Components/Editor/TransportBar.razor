@@ -1,6 +1,8 @@
-@inject music_builder.Services.ProjectState State
-@inject music_builder.Services.AudioService Audio
-@inject music_builder.Services.ProjectStorageService Storage
+@using music_builder.Models
+@using music_builder.Services
+@inject ProjectState State
+@inject AudioService Audio
+@inject ProjectStorageService Storage
 @implements IDisposable
 
 <div class="editor-header">
@@ -26,7 +28,7 @@
         <button class="btn" @onclick="NewProject">New</button>
         <button class="btn" @onclick="Save">Save</button>
         <label class="btn file-btn">Import
-            <InputFile OnChange="Import" accept="application/json" style="display:none" />
+            <InputFile OnChange="Import" accept=".json,application/json" style="display:none" />
         </label>
         <button class="btn" @onclick="Export">Export</button>
     </div>
@@ -42,7 +44,7 @@
         </label>
         <label>Instrument
             <select @bind="State.SelectedInstrument">
-                @foreach (var inst in Enum.GetValues<music_builder.Models.Instrument>())
+                @foreach (var inst in Enum.GetValues<Instrument>())
                 {
                     <option value="@inst">@inst</option>
                 }
@@ -55,22 +57,37 @@
     <div class="transport-group">
         <button class="btn" onclick="window.toggleTheme && window.toggleTheme()" title="Toggle theme">Theme</button>
     </div>
+
+    <span class="transport-status @(_statusIsError ? "is-error" : "")" role="status" aria-live="polite">@_status</span>
 </div>
 
 @code {
+    private const long MaxImportBytes = 1024 * 1024;
+
+    private string _status = "";
+    private bool _statusIsError;
+
     protected override void OnInitialized()
     {
         State.Changed += OnChanged;
     }
 
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
     private void OnChanged() => InvokeAsync(StateHasChanged);
 
     private async Task Play()
     {
+        if (State.Current.Notes.Count == 0)
+        {
+            SetStatus("Add a note to the grid first.");
+            return;
+        }
+
         State.IsPlaying = true;
         State.Notify();
         var json = System.Text.Json.JsonSerializer.Serialize(State.Current.Notes);
-        await Audio.PlayAsync(json, State.Current.Bpm);
+        await Audio.PlayAsync(json, State.Current.Bpm, State.Current.Bars * 4);
     }
 
     private async Task Stop()
@@ -80,48 +97,87 @@
         await Audio.StopAsync();
     }
 
-    private void NewProject()
+    private async Task NewProject()
     {
+        if (State.IsPlaying) await Stop();
         State.NewProject();
+        SetStatus("Started a new project.");
     }
 
     private async Task Save()
     {
-        var json = System.Text.Json.JsonSerializer.Serialize(State.Current);
-        await Storage.SaveAsync(json);
+        await Storage.SaveAsync(ProjectJson.Serialize(State.Current));
+        SetStatus("Saved to this browser.");
     }
 
     private async Task Export()
     {
-        var json = System.Text.Json.JsonSerializer.Serialize(State.Current);
-        await JS.InvokeVoidAsync("navigator.clipboard.writeText", json);
+        var json = ProjectJson.Serialize(State.Current);
+        var files = await JS.InvokeAsync<IJSObjectReference>("import", "./js/file-transfer.js");
+        await files.InvokeVoidAsync("download", $"{SafeFileName(State.Current.Name)}.music.json", json);
+        SetStatus("Exported project file.");
     }
-
-    [Inject] private IJSRuntime JS { get; set; } = default!;
 
     private async Task Import(InputFileChangeEventArgs e)
     {
         var file = e.File;
-        if (file is null) return;
-        using var stream = file.OpenReadStream(1024 * 1024);
-        using var reader = new StreamReader(stream);
-        var json = await reader.ReadToEndAsync();
-        var project = System.Text.Json.JsonSerializer.Deserialize<music_builder.Models.MusicProject>(json);
-        if (project is not null) State.SetProject(project);
+        if (file is null)
+        {
+            return;
+        }
+
+        if (file.Size > MaxImportBytes)
+        {
+            SetStatus("Import failed: file is larger than 1 MB.", isError: true);
+            return;
+        }
+
+        try
+        {
+            using var stream = file.OpenReadStream(MaxImportBytes);
+            using var reader = new StreamReader(stream);
+            var json = await reader.ReadToEndAsync();
+            var project = ProjectJson.Deserialize(json);
+            if (project is null)
+            {
+                SetStatus("Import failed: not a project file.", isError: true);
+                return;
+            }
+
+            if (State.IsPlaying) await Stop();
+            State.SetProject(project);
+            SetStatus($"Imported \"{State.Current.Name}\".");
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or InvalidOperationException)
+        {
+            SetStatus("Import failed: not a valid project file.", isError: true);
+        }
     }
 
     private void ClampBpm()
     {
-        if (State.Current.Bpm < 20) State.Current.Bpm = 20;
-        if (State.Current.Bpm > 300) State.Current.Bpm = 300;
+        State.Current.Bpm = Math.Clamp(State.Current.Bpm, MusicProject.MinBpm, MusicProject.MaxBpm);
         State.Notify();
     }
 
     private void ClampBars()
     {
-        if (State.Current.Bars < 1) State.Current.Bars = 1;
-        if (State.Current.Bars > 64) State.Current.Bars = 64;
+        State.Current.Bars = Math.Clamp(State.Current.Bars, 1, MusicProject.MaxBars);
         State.Notify();
+    }
+
+    private void SetStatus(string message, bool isError = false)
+    {
+        _status = message;
+        _statusIsError = isError;
+        StateHasChanged();
+    }
+
+    private static string SafeFileName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var cleaned = new string(name.Select(c => invalid.Contains(c) ? '_' : c).ToArray()).Trim();
+        return string.IsNullOrWhiteSpace(cleaned) ? "project" : cleaned;
     }
 
     public void Dispose()

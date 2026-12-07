@@ -1,9 +1,8 @@
-using System.Text.Json;
 using Microsoft.JSInterop;
 
 namespace music_builder.Services;
 
-public class AudioService
+public class AudioService : IAsyncDisposable
 {
     private readonly IJSRuntime _js;
     private IJSObjectReference? _module;
@@ -28,15 +27,29 @@ public class AudioService
         await m.InvokeVoidAsync("previewNote", instrument, midi);
     }
 
-    public async Task PlayAsync(string notesJson, double bpm)
+    public async Task PlayAsync(string notesJson, double bpm, int totalBeats)
     {
         var m = await ModuleAsync();
-        await m.InvokeVoidAsync("playSequence", notesJson, bpm);
+        await m.InvokeVoidAsync("playSequence", notesJson, bpm, totalBeats);
     }
 
     public async Task StopAsync()
     {
         var m = await ModuleAsync();
         await m.InvokeVoidAsync("stop");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null) return;
+
+        try
+        {
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Circuit is already gone; the browser releases the module with the page.
+        }
     }
 }

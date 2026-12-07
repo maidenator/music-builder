@@ -24,7 +24,7 @@
         {
             try
             {
-                var project = System.Text.Json.JsonSerializer.Deserialize<music_builder.Models.MusicProject>(json);
+                var project = music_builder.Models.ProjectJson.Deserialize(json);
                 if (project is not null) State.SetProject(project);
             }
             catch

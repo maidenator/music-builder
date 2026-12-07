@@ -15,18 +15,20 @@ public class ProjectState
     public void NewProject()
     {
         Current = new MusicProject();
+        IsPlaying = false;
         Notify();
     }
 
     public void SetProject(MusicProject project)
     {
+        project.Normalize();
         Current = project;
+        IsPlaying = false;
         Notify();
     }
 
     public NoteBlock AddNote(int pitch, double startBeat, double durationBeat = 1)
     {
-        Console.WriteLine($"AddNote pitch={pitch} start={startBeat} count before={Current.Notes.Count}");
         var note = new NoteBlock
         {
             Pitch = pitch,

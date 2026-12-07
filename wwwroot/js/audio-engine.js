@@ -2,7 +2,18 @@ let audioCtx = null;
 let activeSources = [];
 let playbackStart = 0;
 let playbackBpm = 120;
+let playbackEnd = Infinity;
 let isPlaying = false;
+
+// Keep the source list bounded: a long sequence would otherwise retain every
+// oscillator until the user presses stop.
+function track(source) {
+    activeSources.push(source);
+    source.addEventListener("ended", () => {
+        const i = activeSources.indexOf(source);
+        if (i >= 0) activeSources.splice(i, 1);
+    });
+}
 
 function ensureContext() {
     if (!audioCtx) {
@@ -23,11 +34,18 @@ function midiToFreq(midi) {
     return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
+const noiseCache = new Map();
+
 function createNoiseBuffer(ctx, seconds) {
+    const key = Math.round(seconds * 1000);
+    const cached = noiseCache.get(key);
+    if (cached) return cached;
+
     const len = Math.floor(ctx.sampleRate * seconds);
     const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    noiseCache.set(key, buffer);
     return buffer;
 }
 
@@ -81,7 +99,7 @@ function playTone(ctx, inst, midi, velocity, startTime, duration) {
 
     osc.start(startTime);
     osc.stop(startTime + duration + release + 0.05);
-    activeSources.push(osc);
+    track(osc);
 }
 
 function playDrum(ctx, midi, velocity, startTime, duration, gain) {
@@ -97,7 +115,7 @@ function playDrum(ctx, midi, velocity, startTime, duration, gain) {
         g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.25);
         osc.connect(g); g.connect(ctx.destination);
         osc.start(startTime); osc.stop(startTime + 0.3);
-        activeSources.push(osc);
+        track(osc);
     } else if (midi === 38 || midi === 40) {
         // snare: noise + tone
         const noise = ctx.createBufferSource();
@@ -108,14 +126,14 @@ function playDrum(ctx, midi, velocity, startTime, duration, gain) {
         g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.2);
         noise.connect(filter); filter.connect(g); g.connect(ctx.destination);
         noise.start(startTime); noise.stop(startTime + 0.2);
-        activeSources.push(noise);
+        track(noise);
         const osc = ctx.createOscillator(); osc.type = "triangle"; osc.frequency.value = 180;
         const g2 = ctx.createGain();
         g2.gain.setValueAtTime(velocity * 0.5, startTime);
         g2.gain.exponentialRampToValueAtTime(0.001, startTime + 0.1);
         osc.connect(g2); g2.connect(ctx.destination);
         osc.start(startTime); osc.stop(startTime + 0.12);
-        activeSources.push(osc);
+        track(osc);
     } else if (midi === 42 || midi === 44 || midi === 46) {
         // hihat
         const noise = ctx.createBufferSource();
@@ -127,7 +145,7 @@ function playDrum(ctx, midi, velocity, startTime, duration, gain) {
         g.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
         noise.connect(filter); filter.connect(g); g.connect(ctx.destination);
         noise.start(startTime); noise.stop(startTime + dur + 0.02);
-        activeSources.push(noise);
+        track(noise);
     } else {
         // tom / generic
         const osc = ctx.createOscillator(); osc.type = "sine";
@@ -138,7 +156,7 @@ function playDrum(ctx, midi, velocity, startTime, duration, gain) {
         g.gain.exponentialRampToValueAtTime(0.001, startTime + 0.2);
         osc.connect(g); g.connect(ctx.destination);
         osc.start(startTime); osc.stop(startTime + 0.25);
-        activeSources.push(osc);
+        track(osc);
     }
 }
 
@@ -167,33 +185,57 @@ export function stop() {
     }
     activeSources = [];
     isPlaying = false;
+    playbackEnd = Infinity;
 }
 
-export async function playSequence(notesJson, bpm) {
+export async function playSequence(notesJson, bpm, totalBeats) {
     const ctx = await resumeContext();
     stop();
-    // re-set playing state after stop reset it
-    isPlaying = true;
-    playbackBpm = bpm;
+
     let notes;
     try { notes = JSON.parse(notesJson); } catch (e) { notes = []; }
-    const secPerBeat = 60 / bpm;
+    if (!Array.isArray(notes) || notes.length === 0) {
+        isPlaying = false;
+        return;
+    }
+
+    const safeBpm = Number.isFinite(bpm) && bpm > 0 ? bpm : 120;
+    const secPerBeat = 60 / safeBpm;
     const start = ctx.currentTime + 0.1;
+
     playbackStart = start;
-    playbackBpm = bpm;
+    playbackBpm = safeBpm;
     isPlaying = true;
+
+    let lastNoteEnd = 0;
     for (const n of notes) {
-        const t = start + (n.StartBeat || n.startBeat || 0) * secPerBeat;
-        const dur = (n.DurationBeat || n.durationBeat || 1) * secPerBeat;
+        const startBeat = Number(n.StartBeat ?? n.startBeat ?? 0) || 0;
+        const durationBeat = Number(n.DurationBeat ?? n.durationBeat ?? 1) || 1;
         const inst = n.Instrument || n.instrument || "Piano";
         const midi = n.Pitch != null ? n.Pitch : n.pitch;
         const vel = (n.Velocity != null ? n.Velocity : n.velocity) ?? 0.8;
-        playTone(ctx, inst, midi, vel, t, Math.max(dur, 0.05));
+        if (midi == null) continue;
+
+        const t = start + startBeat * secPerBeat;
+        const dur = Math.max(durationBeat * secPerBeat, 0.05);
+        playTone(ctx, inst, midi, vel, t, dur);
+        lastNoteEnd = Math.max(lastNoteEnd, t + dur);
     }
+
+    // End where the grid ends, but never truncate the audio's own tail.
+    const beats = Number.isFinite(totalBeats) && totalBeats > 0 ? totalBeats : 0;
+    playbackEnd = Math.max(start + beats * secPerBeat, lastNoteEnd + 0.05);
 }
 
 export function getPlayhead() {
     if (!isPlaying || !audioCtx) return { playing: false, currentBeat: 0, bpm: playbackBpm };
+
+    if (audioCtx.currentTime >= playbackEnd) {
+        isPlaying = false;
+        const currentBeat = (playbackEnd - playbackStart) * (playbackBpm / 60);
+        return { playing: false, currentBeat: Math.max(0, currentBeat), bpm: playbackBpm };
+    }
+
     const currentBeat = (audioCtx.currentTime - playbackStart) * (playbackBpm / 60);
     return { playing: true, currentBeat, bpm: playbackBpm };
 }

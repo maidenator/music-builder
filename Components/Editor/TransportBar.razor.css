@@ -176,3 +176,16 @@
 }
 
 .file-btn input { display: none; }
+
+.transport-status {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.transport-status.is-error {
+    color: var(--danger);
+}
