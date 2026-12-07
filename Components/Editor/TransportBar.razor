@@ -37,10 +37,10 @@
 
     <div class="transport-group">
         <label>BPM
-            <input class="num-input bpm-input" type="number" min="20" max="300" @bind="State.Current.Bpm" @bind:after="ClampBpm" onfocus="this.select()" />
+            <input class="num-input bpm-input" type="number" min="20" max="300" disabled="@State.IsPlaying" @bind="State.Current.Bpm" @bind:after="ClampBpm" onfocus="this.select()" />
         </label>
         <label>Bars
-            <input class="num-input bars-input" type="number" min="1" max="64" @bind="State.Current.Bars" @bind:after="ClampBars" onfocus="this.select()" />
+            <input class="num-input bars-input" type="number" min="1" max="64" disabled="@State.IsPlaying" @bind="State.Current.Bars" @bind:after="ClampBars" onfocus="this.select()" />
         </label>
         <label>Instrument
             <select @bind="State.SelectedInstrument">

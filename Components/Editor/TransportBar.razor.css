@@ -75,6 +75,11 @@
 .bpm-input { width: 52px; }
 .bars-input { width: 40px; }
 
+.num-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .transport input[type="range"] {
     width: 80px;
     height: 2px;
